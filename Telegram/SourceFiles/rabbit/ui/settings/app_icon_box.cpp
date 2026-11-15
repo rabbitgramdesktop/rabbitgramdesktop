@@ -52,11 +52,14 @@ struct AppIconDescriptor {
 		{ RabbitAssets::ANGEL_ICON, u"@MilesBlooper"_q, QColor(229, 169, 60) },
 		{ RabbitAssets::BLACKOUT_ICON, u"@xmdnusr"_q, QColor(100, 108, 118) },
 		{ RabbitAssets::COLOR_ICON, u"@MilesBlooper"_q, QColor(224, 64, 251) },
+		{ RabbitAssets::CRYSTAL_ICON, u"@ampliation"_q, QColor(213, 47, 47) },
 		{ RabbitAssets::IMPOSTOR_ICON, u"@MilesBlooper"_q, QColor(229, 57, 53) },
 		{ RabbitAssets::MATRIX_ICON, u"@xmdnusr"_q, QColor(0, 230, 118) },
 		{ RabbitAssets::MOON_ICON, u"@MilesBlooper"_q, QColor(92, 107, 192) },
 		{ RabbitAssets::OLD_ICON, u"@xmdnusr"_q, QColor(30, 136, 229) },
 		{ RabbitAssets::SEASONAL_ICON, u"@MilesBlooper"_q, QColor(240, 98, 146) },
+		{ RabbitAssets::SODA_ICON, u"@ampliation"_q, QColor(250, 107, 3) },
+		{ RabbitAssets::TIKTOK_ICON, u"@ampliation"_q, QColor(254, 44, 85) },
 		{ RabbitAssets::TWITCH_ICON, u"@MilesBlooper"_q, QColor(145, 70, 255) },
 	};
 	return variants;

@@ -29,11 +29,14 @@ const auto icon_variants = std::vector<QString>{
 	RabbitAssets::ANGEL_ICON,
 	RabbitAssets::BLACKOUT_ICON,
 	RabbitAssets::COLOR_ICON,
+	RabbitAssets::CRYSTAL_ICON,
 	RabbitAssets::IMPOSTOR_ICON,
 	RabbitAssets::MATRIX_ICON,
 	RabbitAssets::MOON_ICON,
 	RabbitAssets::OLD_ICON,
 	RabbitAssets::SEASONAL_ICON,
+	RabbitAssets::SODA_ICON,
+	RabbitAssets::TIKTOK_ICON,
 	RabbitAssets::TWITCH_ICON,
 };
 

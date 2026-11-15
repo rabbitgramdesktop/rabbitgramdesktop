@@ -9,6 +9,9 @@
         <file alias="art/rabbit/color/app.png">../../art/rabbit/color/app.png</file>
         <file alias="art/rabbit/color/app_preview.png">../../art/rabbit/color/app_preview.png</file>
         <file alias="art/rabbit/color/app_icon.ico">../../art/rabbit/color/app_icon.ico</file>
+        <file alias="art/rabbit/crystal/app.png">../../art/rabbit/crystal/app.png</file>
+        <file alias="art/rabbit/crystal/app_preview.png">../../art/rabbit/crystal/app_preview.png</file>
+        <file alias="art/rabbit/crystal/app_icon.ico">../../art/rabbit/crystal/app_icon.ico</file>
         <file alias="art/rabbit/default/app.png">../../art/rabbit/default/app.png</file>
         <file alias="art/rabbit/default/app_preview.png">../../art/rabbit/default/app_preview.png</file>
         <file alias="art/rabbit/default/app_icon.ico">../../art/rabbit/default/app_icon.ico</file>
@@ -27,6 +30,12 @@
         <file alias="art/rabbit/seasonal/app.png">../../art/rabbit/seasonal/app.png</file>
         <file alias="art/rabbit/seasonal/app_preview.png">../../art/rabbit/seasonal/app_preview.png</file>
         <file alias="art/rabbit/seasonal/app_icon.ico">../../art/rabbit/seasonal/app_icon.ico</file>
+        <file alias="art/rabbit/soda/app.png">../../art/rabbit/soda/app.png</file>
+        <file alias="art/rabbit/soda/app_preview.png">../../art/rabbit/soda/app_preview.png</file>
+        <file alias="art/rabbit/soda/app_icon.ico">../../art/rabbit/soda/app_icon.ico</file>
+        <file alias="art/rabbit/tiktok/app.png">../../art/rabbit/tiktok/app.png</file>
+        <file alias="art/rabbit/tiktok/app_preview.png">../../art/rabbit/tiktok/app_preview.png</file>
+        <file alias="art/rabbit/tiktok/app_icon.ico">../../art/rabbit/tiktok/app_icon.ico</file>
         <file alias="art/rabbit/twitch/app.png">../../art/rabbit/twitch/app.png</file>
         <file alias="art/rabbit/twitch/app_preview.png">../../art/rabbit/twitch/app_preview.png</file>
         <file alias="art/rabbit/twitch/app_icon.ico">../../art/rabbit/twitch/app_icon.ico</file>
