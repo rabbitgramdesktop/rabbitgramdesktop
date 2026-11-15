@@ -16,10 +16,28 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include <QtCore/QStandardPaths>
 #include <QtGui/QImage>
 
+#include "platform/platform_specific.h"
 #include "rabbit/ui/rabbit_assets.h"
 #include "settings.h"
 
 namespace RabbitLinuxUtils {
+
+namespace {
+
+[[nodiscard]] std::vector<QString> CandidateIconRootDirectories() {
+	std::vector<QString> result;
+	const auto homeIcons = QDir::homePath() + u"/.local/share/icons/hicolor/"_q;
+	result.push_back(homeIcons);
+
+	const auto genericIcons = QStandardPaths::writableLocation(
+		QStandardPaths::GenericDataLocation) + u"/icons/hicolor/"_q;
+	if (genericIcons != homeIcons) {
+		result.push_back(genericIcons);
+	}
+	return result;
+}
+
+} // namespace
 
 QString ApplicationsDirectory() {
 	return QStandardPaths::writableLocation(
@@ -27,10 +45,31 @@ QString ApplicationsDirectory() {
 }
 
 QString DesktopFilePath() {
-	return ApplicationsDirectory() + u"/rabbitGram.desktop"_q;
+	const auto appDir = ApplicationsDirectory();
+	const auto appIconName = Platform::ApplicationIconName();
+	for (const auto &name : {
+		appIconName.isEmpty() ? QString() : appIconName + u".desktop"_q,
+		u"io.github.rabbitgramdesktop.rabbitgramdesktop.desktop"_q,
+		u"rabbitGram.desktop"_q,
+		u"rabbitgram.desktop"_q,
+	}) {
+		if (name.isEmpty()) {
+			continue;
+		}
+		const auto candidate = appDir + u"/"_q + name;
+		if (QFile::exists(candidate)) {
+			return candidate;
+		}
+	}
+	return appDir + u"/"_q + (appIconName.isEmpty() ? u"rabbitGram"_q : appIconName) + u".desktop"_q;
 }
 
 QString IconsRootDirectory() {
+	const auto homeIcons = QDir::homePath() + u"/.local/share/icons/hicolor/"_q;
+	if (QFileInfo(QDir::homePath() + u"/.local/share/icons"_q).isWritable()
+		|| QFileInfo(QDir::homePath() + u"/.local/share"_q).isWritable()) {
+		return homeIcons;
+	}
 	return QStandardPaths::writableLocation(
 		QStandardPaths::GenericDataLocation) + u"/icons/hicolor/"_q;
 }
@@ -72,39 +111,95 @@ bool IsSymlinkInstalled() {
 }
 
 void RefreshDesktopDatabase() {
-	QProcess::startDetached(
-		u"update-desktop-database"_q,
-		{ ApplicationsDirectory() });
-	QProcess::startDetached(
-		u"gtk-update-icon-cache"_q,
-		{ u"-f"_q, u"-t"_q, IconsRootDirectory() });
+	for (const auto &appDir : {
+		ApplicationsDirectory(),
+		QDir::homePath() + u"/.local/share/applications"_q,
+	}) {
+		if (QDir(appDir).exists()) {
+			QProcess::startDetached(
+				u"update-desktop-database"_q,
+				{ appDir });
+		}
+	}
+	for (const auto &iconsDir : CandidateIconRootDirectories()) {
+		if (QDir(iconsDir).exists()) {
+			QProcess::startDetached(
+				u"gtk-update-icon-cache"_q,
+				{ u"-f"_q, u"-t"_q, iconsDir });
+		}
+	}
 }
 
 void ApplyAppIcon() {
-	const auto iconsPath = IconsRootDirectory();
 	const auto logo = RabbitAssets::currentAppLogo();
 	if (logo.isNull()) {
 		return;
 	}
 
+	const auto rootDirs = CandidateIconRootDirectories();
+	const auto appIconName = Platform::ApplicationIconName();
+	const auto iconNames = {
+		appIconName.isEmpty() ? QString() : appIconName + u".png"_q,
+		u"io.github.rabbitgramdesktop.rabbitgramdesktop.png"_q,
+		u"rabbitGram.png"_q,
+		u"rabbitgram.png"_q,
+	};
+
 	constexpr int sizes[] = { 16, 24, 32, 48, 64, 128, 256, 512 };
-	for (const auto size : sizes) {
-		const auto dir = QString(u"%1%2x%2/apps/"_q).arg(iconsPath).arg(size);
-		QDir().mkpath(dir);
-		const auto scaled = logo.scaled(
-			size,
-			size,
-			Qt::IgnoreAspectRatio,
-			Qt::SmoothTransformation);
-		scaled.save(dir + u"rabbitGram.png"_q, "PNG");
-		scaled.save(dir + u"rabbitgram.png"_q, "PNG");
+	constexpr int hidpiSizes[] = { 16, 32, 48, 64, 128, 256 };
+
+	for (const auto &iconsPath : rootDirs) {
+		for (const auto size : sizes) {
+			const auto dir = QString(u"%1%2x%2/apps/"_q).arg(iconsPath).arg(size);
+			QDir().mkpath(dir);
+			const auto scaled = logo.scaled(
+				size,
+				size,
+				Qt::IgnoreAspectRatio,
+				Qt::SmoothTransformation);
+			for (const auto &name : iconNames) {
+				if (!name.isEmpty()) {
+					scaled.save(dir + name, "PNG");
+				}
+			}
+		}
+
+		for (const auto size : hidpiSizes) {
+			const auto dir = QString(u"%1%2x%2@2/apps/"_q).arg(iconsPath).arg(size);
+			QDir().mkpath(dir);
+			const auto scaled = logo.scaled(
+				size * 2,
+				size * 2,
+				Qt::IgnoreAspectRatio,
+				Qt::SmoothTransformation);
+			for (const auto &name : iconNames) {
+				if (!name.isEmpty()) {
+					scaled.save(dir + name, "PNG");
+				}
+			}
+		}
 	}
 
-	const auto desktopPath = DesktopFilePath();
-	if (QFile::exists(desktopPath)) {
-		auto f = QFile(desktopPath);
-		if (f.open(QIODevice::Append)) {
-			f.close();
+	for (const auto &desktopDir : {
+		ApplicationsDirectory(),
+		QDir::homePath() + u"/.local/share/applications"_q,
+	}) {
+		for (const auto &name : {
+			appIconName.isEmpty() ? QString() : appIconName + u".desktop"_q,
+			u"io.github.rabbitgramdesktop.rabbitgramdesktop.desktop"_q,
+			u"rabbitGram.desktop"_q,
+			u"rabbitgram.desktop"_q,
+		}) {
+			if (name.isEmpty()) {
+				continue;
+			}
+			const auto desktopPath = desktopDir + u"/"_q + name;
+			if (QFile::exists(desktopPath)) {
+				auto f = QFile(desktopPath);
+				if (f.open(QIODevice::Append)) {
+					f.close();
+				}
+			}
 		}
 	}
 
