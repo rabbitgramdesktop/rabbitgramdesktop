@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-# Bundle rabbitGram Desktop Linux release artifacts (.tar.xz).
+# Bundle rabbitGram Desktop Linux release artifacts (.tar.xz and OTA update).
 #
 # Usage:
-#   python scripts/bundle_linux.py                 Bundle release (.tar.xz) with stripped binaries
+#   python scripts/bundle_linux.py                 Bundle all (release .tar.xz + OTA update)
+#   python scripts/bundle_linux.py --no-archive    Skip .tar.xz archive
+#   python scripts/bundle_linux.py --no-update     Skip OTA update package
 #   python scripts/bundle_linux.py --no-strip      Do not strip binaries
 #
 # Environment Variables:
@@ -10,7 +12,8 @@
 #
 # Requirements:
 #   - Python 3.10+
-#   - Completed build in out/Release/ (rabbitGram)
+#   - Completed build in cmake-build-release/bin or out/Release/ (rabbitGram)
+#   - Packer binary for OTA updates
 #   - strip utility (optional, enabled by default)
 
 import argparse
@@ -169,14 +172,41 @@ def create_tar_xz(source_dir: Path, output_file: Path, pbar: SingleLineProgressB
             tar.add(source_dir, arcname=source_dir.name)
 
 
+def find_release_dir(root: Path) -> Path:
+    candidates = [
+        root / "cmake-build-release" / "bin",
+        root / "out" / "Release",
+        root / "out" / "Debug",
+        root / "cmake-build-debug" / "bin",
+    ]
+    for d in candidates:
+        if (d / "rabbitGram").exists():
+            return d
+    return root / "cmake-build-release" / "bin"
+
+
+def find_packer(root: Path, release_dir: Path) -> Path | None:
+    candidates = [
+        release_dir / "Packer",
+        root / "cmake-build-release" / "bin" / "Packer",
+        root / "out" / "Release" / "Packer",
+        root / "cmake-build-debug" / "bin" / "Packer",
+        root / "out" / "Debug" / "Packer",
+    ]
+    for p in candidates:
+        if p.is_file() and os.access(p, os.X_OK):
+            return p
+    return None
+
+
 def prepare_bundle_directory(
     root: Path,
+    release_dir: Path,
     version: VersionInfo,
     do_strip: bool,
     pbar: SingleLineProgressBar,
     step_idx: int,
 ) -> tuple[Path, Path]:
-    release_dir = root / "out" / "Release"
     output_dir = release_dir / "releases" / f"rtgdrelease-{version.index}"
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -194,7 +224,7 @@ def prepare_bundle_directory(
     if not src_bin.exists():
         sys.exit(
             f"Executable not found: {src_bin}\n"
-            "Build target 'rabbitGram' in out/Release before running bundling script."
+            "Build target 'rabbitGram' in out/Release or cmake-build-release before running bundling script."
         )
 
     target_bin = staging_dir / "rabbitGram"
@@ -271,28 +301,108 @@ Application Data:
     return staging_dir, output_dir
 
 
+def bundle_update(
+    root: Path,
+    release_dir: Path,
+    version: VersionInfo,
+    stripped_bin: Path,
+    output_dir: Path,
+    pbar: SingleLineProgressBar,
+    step_idx: int,
+) -> None:
+    pbar.update(step_idx, 0.1, "Locating Packer...")
+    packer = find_packer(root, release_dir)
+    if not packer:
+        sys.exit(
+            "Packer not found.\n"
+            "Build target 'Packer' before bundling OTA updates, or pass --no-update."
+        )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    cmd = [
+        str(packer),
+        "-path",
+        str(stripped_bin),
+        "-version",
+        version.version_num,
+    ]
+    if version.is_beta:
+        cmd.append("-beta")
+
+    pbar.update(step_idx, 0.3, f"Running Packer ({packer.name})...")
+    result = subprocess.run(cmd, cwd=output_dir, capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit(f"Packer failed with exit code {result.returncode}:\n{result.stderr}\n{result.stdout}")
+
+    pbar.update(step_idx, 0.8, "Verifying update package...")
+
+    possible_dirs = [root, root / "scripts", Path.cwd()]
+    for search_dir in possible_dirs:
+        if not search_dir.exists() or search_dir.resolve() == output_dir.resolve():
+            continue
+        for item in search_dir.iterdir():
+            if item.is_file() and item.name.startswith("tlinuxupd"):
+                dest = output_dir / item.name
+                shutil.move(str(item), str(dest))
+
+    tupdate_files = [
+        f for f in output_dir.iterdir()
+        if f.is_file() and f.name.startswith("tlinuxupd")
+    ]
+    if not tupdate_files:
+        sys.exit(f"Packer succeeded but no 'tlinuxupd*' update file was found in {output_dir}")
+
+    pbar.update(
+        step_idx,
+        1.0,
+        f"OTA update package created ({', '.join(f.name for f in tupdate_files)})",
+    )
+
+
 def bundle_linux(
     root: Path,
     version: VersionInfo,
     do_strip: bool,
+    build_archive: bool,
+    build_update: bool,
     pbar: SingleLineProgressBar,
 ) -> None:
+    release_dir = find_release_dir(root)
     staging_dir, output_dir = prepare_bundle_directory(
         root=root,
+        release_dir=release_dir,
         version=version,
         do_strip=do_strip,
         pbar=pbar,
         step_idx=0,
     )
 
-    bundle_name = staging_dir.name
-    tar_path = output_dir / f"{bundle_name}.tar.xz"
-    pbar.update(1, 0.1, f"Creating {tar_path.name}...")
-    create_tar_xz(staging_dir, tar_path, pbar, step_idx=1)
+    current_step = 1
+
+    if build_archive:
+        bundle_name = staging_dir.name
+        tar_path = output_dir / f"{bundle_name}.tar.xz"
+        pbar.update(current_step, 0.1, f"Creating {tar_path.name}...")
+        create_tar_xz(staging_dir, tar_path, pbar, step_idx=current_step)
+        pbar.update(current_step, 1.0, f"Archive created ({tar_path.name})")
+        current_step += 1
+
+    if build_update:
+        bundle_update(
+            root=root,
+            release_dir=release_dir,
+            version=version,
+            stripped_bin=staging_dir / "rabbitGram",
+            output_dir=output_dir,
+            pbar=pbar,
+            step_idx=current_step,
+        )
+        current_step += 1
 
     # Cleanup staging directory
     shutil.rmtree(staging_dir.parent, ignore_errors=True)
-    pbar.update(1, 1.0, f"Release archive created in {output_dir.relative_to(root)}")
+    pbar.update(pbar.total_steps, 1.0, f"Artifacts created in {output_dir.relative_to(root)}")
 
 
 def main() -> None:
@@ -302,22 +412,44 @@ def main() -> None:
         action="store_true",
         help="Do not strip binary debugging symbols (not recommended for distribution)",
     )
+    parser.add_argument(
+        "--no-archive",
+        "--no-portable",
+        dest="no_archive",
+        action="store_true",
+        help="Skip release .tar.xz archive creation",
+    )
+    parser.add_argument(
+        "--no-update",
+        action="store_true",
+        help="Skip OTA update package (tlinuxupd) creation",
+    )
     # Cross-platform dispatcher compatibility flags (ignored on Linux)
-    parser.add_argument("--no-portable", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--no-installer", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--no-update", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent
     version = parse_version(root)
 
-    pbar = SingleLineProgressBar(total_steps=2, length=30)
+    if args.no_archive and args.no_update:
+        print("Both archive and update packaging skipped. Nothing to do.")
+        return
+
+    steps_count = 1  # Step 0: staging preparation
+    if not args.no_archive:
+        steps_count += 1
+    if not args.no_update:
+        steps_count += 1
+
+    pbar = SingleLineProgressBar(total_steps=steps_count, length=30)
     pbar.update(0, 0.0, f"Starting Linux release bundle for v{version.version_str} ({version.index})...")
 
     bundle_linux(
         root=root,
         version=version,
         do_strip=not args.no_strip,
+        build_archive=not args.no_archive,
+        build_update=not args.no_update,
         pbar=pbar,
     )
 

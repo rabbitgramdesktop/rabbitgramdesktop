@@ -87,7 +87,7 @@ void BuildRabbitSettings(SectionBuilder &builder) {
 		.title = rktr(u"rtg_settings_linux"_q),
 		.targetSection = RabbitLinux::Id(),
 		.icon = { &st::menuIconSettings },
-		.keywords = { u"linux"_q, u"desktop"_q, u"integration"_q, u"install"_q },
+		.keywords = { u"linux"_q, u"x11"_q, u"wayland"_q, u"xcb"_q },
 	});
 #endif
 }
