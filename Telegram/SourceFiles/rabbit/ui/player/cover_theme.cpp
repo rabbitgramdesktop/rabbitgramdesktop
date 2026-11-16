@@ -284,7 +284,9 @@ void ExtractEmbeddedMetadata(
 	}
 	document->owner().cache().get(document->cacheKey(), [=, callback = std::move(callback)](QByteArray data) {
 		if (data.isEmpty()) {
-			callback(EmbeddedMetadata());
+			crl::on_main(guard, [callback = std::move(callback)] {
+				callback(EmbeddedMetadata());
+			});
 			return;
 		}
 		crl::async([=, data = std::move(data), callback = std::move(callback)]() mutable {

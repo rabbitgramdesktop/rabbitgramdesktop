@@ -1697,6 +1697,7 @@ void FullPlayerWidget::transitionToTheme(const CoverTheme &targetTheme, bool ani
 	}
 
 	_prevCoverTheme = _coverTheme;
+	_a_themeTransition.stop();
 	_a_themeTransition.start([=] {
 		const auto p = _a_themeTransition.value(1.);
 		applyCoverTheme(InterpolateTheme(_prevCoverTheme, _targetCoverTheme, p));
