@@ -129,6 +129,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "data/data_document.h"
 #include "data/data_photo.h"
 #include "data/data_channel.h"
+#include "data/data_forum.h"
 #include "data/data_forum_topic.h"
 #include "data/data_photo_media.h"
 #include "data/data_peer_values.h"
@@ -3054,8 +3055,21 @@ void HistoryInner::mouseDoubleClickEvent(QMouseEvent *e) {
 					} break;
 				case RabbitSettings::QuickAction::Reply: 
 					{
-						if (CanSendReply(item)) _widget->replyToMessage(view->data());
-						else toggleFavoriteReaction(view);
+						if (CanSendReply(item) || item->allowsForward()) {
+							const auto selected = selectedQuote(item);
+							const auto exact = selected.item ? selected.item : item;
+							_widget->replyToMessage({
+								.messageId = exact->fullId(),
+								.quote = selected.highlight.quote,
+								.quoteOffset = selected.highlight.quoteOffset,
+								.richQuote = selected.highlight.richQuote,
+							});
+							if (selected) {
+								clearSelected();
+							}
+						} else {
+							toggleFavoriteReaction(view);
+						}
 					} break;
 				case RabbitSettings::QuickAction::Copy: 
 					{						
@@ -3144,8 +3158,18 @@ void HistoryInner::executeSwipeAction(
 
 	switch (action) {
 	case RabbitSettings::SwipeAction::Reply:
-		if (CanSendReply(item)) {
-			_widget->replyToMessage({ .messageId = itemId });
+		if (CanSendReply(item) || item->allowsForward()) {
+			const auto selected = selectedQuote(item);
+			const auto exact = selected.item ? selected.item : item;
+			_widget->replyToMessage({
+				.messageId = exact->fullId(),
+				.quote = selected.highlight.quote,
+				.quoteOffset = selected.highlight.quoteOffset,
+				.richQuote = selected.highlight.richQuote,
+			});
+			if (selected) {
+				clearSelected();
+			}
 		}
 		break;
 	case RabbitSettings::SwipeAction::Reaction:
@@ -7142,6 +7166,15 @@ bool CanSendReply(not_null<const HistoryItem*> item) {
 	const auto peer = item->history()->peer;
 	if (const auto topic = item->topic()) {
 		return Data::CanSendAnything(topic);
+	} else if (const auto forum = peer->forum()) {
+		const auto rootId = item->topicRootId();
+		if (forum->topicDeleted(rootId)
+			&& !(rootId == Data::ForumTopic::kGeneralId && peer->isBot())) {
+			return false;
+		} else if (const auto topic = forum->topicFor(rootId)) {
+			return Data::CanSendAnything(topic);
+		}
+		return Data::CanSendAnything(peer, false);
 	} else if (!Data::CanSendAnything(peer)) {
 		return false;
 	} else if (const auto channel = peer->asChannel()) {

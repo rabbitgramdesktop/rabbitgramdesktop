@@ -30,7 +30,7 @@ bool isSwipeActionAllowed(
 	case RabbitSettings::SwipeAction::Disable:
 		return false;
 	case RabbitSettings::SwipeAction::Reply:
-		return CanSendReply(item);
+		return CanSendReply(item) || item->allowsForward();
 	case RabbitSettings::SwipeAction::Reaction:
 		return !item->isService() && ranges::contains(
 			Data::LookupPossibleReactions(item).recent,

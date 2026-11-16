@@ -4467,14 +4467,15 @@ void ListWidget::mouseDoubleClickEvent(QMouseEvent *e) {
 			toggleFavoriteReaction(view);
 			break;
 		case RabbitSettings::QuickAction::Reply: {
-			if (CanSendReply(item)) {
-				const auto selected = view->selectedQuote(getSelectedTextSelection(item));
+			if (CanSendReply(item) || item->allowsForward()) {
+				const auto selected = view->selectedReplyQuote(getSelectedTextSelection(item));
 				replyToMessageRequestNotify({
 					.messageId = itemId,
 					.quote = selected.highlight.quote,
 					.quoteOffset = selected.highlight.quoteOffset,
 					.todoItemId = selected.highlight.todoItemId,
 					.pollOption = selected.highlight.pollOption,
+					.richQuote = selected.highlight.richQuote,
 				});
 			} else {
 				toggleFavoriteReaction(view);
@@ -7749,9 +7750,9 @@ void ListWidget::executeSwipeAction(
 
 	switch (action) {
 	case RabbitSettings::SwipeAction::Reply:
-		if (CanSendReply(item)) {
+		if (CanSendReply(item) || item->allowsForward()) {
 			const auto selected = view
-				? view->selectedQuote(getSelectedTextSelection(item))
+				? view->selectedReplyQuote(getSelectedTextSelection(item))
 				: SelectedQuote();
 			replyToMessageRequestNotify({
 				.messageId = itemId,
@@ -7759,6 +7760,7 @@ void ListWidget::executeSwipeAction(
 				.quoteOffset = selected.highlight.quoteOffset,
 				.todoItemId = selected.highlight.todoItemId,
 				.pollOption = selected.highlight.pollOption,
+				.richQuote = selected.highlight.richQuote,
 			});
 		}
 		break;
