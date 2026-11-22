@@ -5,8 +5,6 @@ the unofficial app based on Telegram Desktop.
 For license and copyright information please follow this link:
 https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
-#define OPENSSL_SUPPRESS_DEPRECATED
-
 #include "webauthn/cable_core.h"
 
 #include <openssl/aes.h>
