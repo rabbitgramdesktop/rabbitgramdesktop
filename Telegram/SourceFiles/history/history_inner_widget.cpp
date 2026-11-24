@@ -3063,7 +3063,7 @@ void HistoryInner::mouseDoubleClickEvent(QMouseEvent *e) {
 					{
 						if (CanSendReply(item) || item->allowsForward()) {
 							const auto selected = selectedQuote(item);
-							const auto exact = selected.item ? selected.item : item;
+							const auto exact = selected.item ? selected.item : item.get();
 							_widget->replyToMessage({
 								.messageId = exact->fullId(),
 								.quote = selected.highlight.quote,
@@ -3166,7 +3166,7 @@ void HistoryInner::executeSwipeAction(
 	case RabbitSettings::SwipeAction::Reply:
 		if (CanSendReply(item) || item->allowsForward()) {
 			const auto selected = selectedQuote(item);
-			const auto exact = selected.item ? selected.item : item;
+			const auto exact = selected.item ? selected.item : item.get();
 			_widget->replyToMessage({
 				.messageId = exact->fullId(),
 				.quote = selected.highlight.quote,
