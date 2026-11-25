@@ -17,6 +17,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/fields/input_field.h"
 #include "window/window_session_controller.h"
+
 #include "styles/style_info.h"
 
 namespace Info::PeerGifts {

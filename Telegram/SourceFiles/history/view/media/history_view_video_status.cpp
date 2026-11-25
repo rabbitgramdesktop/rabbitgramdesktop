@@ -12,6 +12,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/cached_round_corners.h"
 #include "ui/painter.h"
 #include "ui/rect.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
 

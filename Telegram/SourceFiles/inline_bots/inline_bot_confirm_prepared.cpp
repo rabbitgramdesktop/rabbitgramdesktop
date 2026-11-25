@@ -26,6 +26,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/vertical_list.h"
 #include "window/themes/window_theme.h"
 #include "window/section_widget.h"
+
 #include "styles/style_chat.h"
 
 namespace InlineBots {

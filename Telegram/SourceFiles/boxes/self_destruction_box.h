@@ -7,8 +7,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/layers/box_content.h"
 #include "mtproto/sender.h"
+#include "ui/layers/box_content.h"
 
 namespace Ui {
 class RadiobuttonGroup;

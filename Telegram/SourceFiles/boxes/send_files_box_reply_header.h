@@ -8,8 +8,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #pragma once
 
 #include "ui/effects/animations.h"
-#include "ui/rp_widget.h"
 #include "ui/text/text.h"
+#include "ui/rp_widget.h"
 
 class HistoryItem;
 

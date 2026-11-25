@@ -7,12 +7,12 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "storage/serialize_peer.h"
 
-#include "storage/serialize_common.h"
-#include "main/main_session.h"
 #include "data/data_channel.h"
 #include "data/data_chat.h"
-#include "data/data_user.h"
 #include "data/data_session.h"
+#include "data/data_user.h"
+#include "main/main_session.h"
+#include "storage/serialize_common.h"
 #include "ui/image/image.h"
 #include "ui/text/format_values.h" // Ui::FormatPhone
 

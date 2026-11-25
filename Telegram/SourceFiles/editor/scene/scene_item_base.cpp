@@ -11,6 +11,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "lang/lang_keys.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/painter.h"
+
 #include "styles/style_editor.h"
 #include "styles/style_menu_icons.h"
 

@@ -10,8 +10,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "rabbit/settings/rabbit_settings.h"
 
 #include "base/unixtime.h"
-#include "lang/lang_keys.h"
 #include "countries/countries_instance.h"
+#include "lang/lang_keys.h"
 
 #include <QtCore/QLocale>
 #include <locale>

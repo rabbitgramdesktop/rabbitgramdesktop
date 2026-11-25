@@ -9,6 +9,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 
 #include "ui/effects/ripple_animation.h"
 #include "ui/painter.h"
+
 #include "styles/style_chat_helpers.h"
 
 namespace HistoryView::Controls {

@@ -9,10 +9,11 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 
 #include "rabbit/settings/rabbit_settings.h"
 
-#include "ui/cached_round_corners.h"
-#include "ui/image/image_prepare.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/torn_edge.h"
+#include "ui/image/image_prepare.h"
+#include "ui/cached_round_corners.h"
+
 #include "styles/style_chat.h"
 #include "styles/style_chat_style.h"
 

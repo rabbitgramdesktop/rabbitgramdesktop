@@ -9,9 +9,10 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 
 #include "lang/lang_keys.h"
 #include "ui/layers/generic_box.h"
-#include "ui/vertical_list.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/labels.h"
+#include "ui/vertical_list.h"
+
 #include "styles/style_layers.h"
 #include "styles/style_polls.h"
 #include "styles/style_widgets.h"

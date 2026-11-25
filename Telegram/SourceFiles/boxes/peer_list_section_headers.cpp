@@ -8,6 +8,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "boxes/peer_list_section_headers.h"
 
 #include "ui/painter.h"
+
 #include "styles/style_boxes.h"
 
 void PeerListSectionHeaders::rebuild(

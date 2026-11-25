@@ -7,13 +7,13 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "media/audio/media_audio_capture.h"
 
+#include "base/timer.h"
+#include "ffmpeg/ffmpeg_utility.h"
 #include "media/audio/media_audio_capture_common.h"
 #include "media/audio/media_audio_ffmpeg_loader.h"
 #include "media/audio/media_audio_track.h"
 #include "media/player/media_player_instance.h"
 #include "rabbit/settings/rabbit_settings.h"
-#include "ffmpeg/ffmpeg_utility.h"
-#include "base/timer.h"
 
 #include <al.h>
 #include <alc.h>

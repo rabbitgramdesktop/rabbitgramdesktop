@@ -9,6 +9,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 
 #include "ui/arc_angles.h"
 #include "ui/painter.h"
+
 #include "styles/style_dialogs.h"
 
 namespace Ui {

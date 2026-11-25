@@ -11,6 +11,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/effects/glare.h"
 #include "ui/painter.h"
 #include "ui/rp_widget.h"
+
 #include "styles/style_info.h"
 
 namespace Info::Profile {

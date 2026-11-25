@@ -5,11 +5,10 @@ the unofficial app based on Telegram Desktop.
 For license and copyright information please follow this link:
 https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
-#include "dialogs/suggestions/suggestion.h"
-
 #include "api/api_premium.h"
 #include "apiwrap.h"
 #include "data/components/promo_suggestions.h"
+#include "dialogs/suggestions/suggestion.h"
 #include "dialogs/ui/dialogs_top_bar_suggestion_content.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"

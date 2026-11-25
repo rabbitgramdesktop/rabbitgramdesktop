@@ -6,7 +6,6 @@ For license and copyright information please follow this link:
 https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "tray.h"
-#include "tray_accounts_menu.h"
 
 #include "rabbit/lang/rabbit_lang.h"
 #include "rabbit/settings/rabbit_settings.h"
@@ -16,9 +15,10 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "core/version.h"
+#include "lang/lang_keys.h"
 #include "platform/platform_notifications_manager.h"
 #include "platform/platform_specific.h"
-#include "lang/lang_keys.h"
+#include "tray_accounts_menu.h"
 
 #include <QtWidgets/QApplication>
 

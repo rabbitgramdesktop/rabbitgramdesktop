@@ -12,6 +12,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "mainwindow.h"
 #include "window/main_window.h"
 #include "window/window_controller.h"
+
 #include "styles/style_window.h"
 
 #include <QtGui/QGuiApplication>

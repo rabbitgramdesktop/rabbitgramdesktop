@@ -18,8 +18,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/userpic_view.h"
 #include "styles/style_chat.h"
 #include "styles/style_dialogs.h"
-#include "styles/style_widgets.h" // style::IconButton
 #include "styles/style_info.h" // st::topBarCall
+#include "styles/style_widgets.h" // style::IconButton
 
 #include <QtCore/QMutex>
 #include <QtSvg/QSvgRenderer>

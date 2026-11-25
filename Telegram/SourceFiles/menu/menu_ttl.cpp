@@ -13,6 +13,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/layers/generic_box.h"
 #include "ui/text/format_values.h"
 #include "ui/widgets/labels.h"
+
 #include "styles/style_layers.h"
 
 namespace TTLMenu {

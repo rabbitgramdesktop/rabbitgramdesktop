@@ -9,9 +9,9 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 
 #include "base/zlib_help.h"
 #include "lang/lang_keys.h"
-#include "ui/text/format_values.h"
 #include "main/main_account.h"
 #include "main/main_session.h"
+#include "ui/text/format_values.h"
 
 namespace Storage::CloudBlob {
 

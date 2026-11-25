@@ -7,8 +7,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "history/view/history_view_object.h"
 #include "data/data_message_reaction_id.h"
+#include "history/view/history_view_object.h"
 
 namespace Data {
 class Reactions;

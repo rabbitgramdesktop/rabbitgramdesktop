@@ -11,6 +11,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/emoji_config.h"
 #include "ui/integration.h"
 #include "ui/painter.h"
+
 #include "styles/style_dialogs.h"
 
 namespace Ui {

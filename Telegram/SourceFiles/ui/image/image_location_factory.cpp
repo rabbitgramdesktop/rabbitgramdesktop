@@ -7,8 +7,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "ui/image/image_location_factory.h"
 
-#include "ui/image/image.h"
 #include "main/main_session.h"
+#include "ui/image/image.h"
 
 #include <QtCore/QBuffer>
 

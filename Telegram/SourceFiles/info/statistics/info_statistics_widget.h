@@ -7,8 +7,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "info/info_content_widget.h"
 #include "info/statistics/info_statistics_common.h"
+#include "info/info_content_widget.h"
 
 namespace Info::Statistics {
 

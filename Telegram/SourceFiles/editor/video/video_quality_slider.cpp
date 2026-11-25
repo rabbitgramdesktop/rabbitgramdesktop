@@ -8,6 +8,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "editor/video/video_quality_slider.h"
 
 #include "ui/painter.h"
+
 #include "styles/style_editor.h"
 
 #include <QtGui/QtEvents>

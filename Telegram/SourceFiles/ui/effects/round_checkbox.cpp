@@ -10,10 +10,11 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "rabbit/settings/rabbit_settings.h"
 
 #include "lang/lang_keys.h"
+#include "ui/effects/outline_segments.h"
+#include "ui/painter.h"
 #include "ui/rp_widget.h"
 #include "ui/ui_utility.h"
-#include "ui/painter.h"
-#include "ui/effects/outline_segments.h"
+
 #include "styles/style_calls.h"
 #include "styles/style_dialogs.h"
 #include "styles/style_widgets.h"

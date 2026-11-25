@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "ui/chat/chat_style_radius.h"
+
 #include "base/options.h"
 #include "rabbit/settings/rabbit_settings.h"
 #include "ui/chat/message_bubble.h"

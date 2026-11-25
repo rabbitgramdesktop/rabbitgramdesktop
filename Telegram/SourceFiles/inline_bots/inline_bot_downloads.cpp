@@ -21,6 +21,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/layers/generic_box.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/labels.h"
+
 #include "styles/style_chat.h"
 
 #include <QtCore/QBuffer>

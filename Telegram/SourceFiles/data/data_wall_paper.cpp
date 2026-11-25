@@ -7,14 +7,14 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "data/data_wall_paper.h"
 
+#include "core/application.h"
 #include "data/data_document.h"
 #include "data/data_file_origin.h"
 #include "data/data_session.h"
+#include "main/main_session.h"
 #include "storage/serialize_common.h"
 #include "ui/chat/chat_theme.h"
 #include "ui/color_int_conversion.h"
-#include "core/application.h"
-#include "main/main_session.h"
 
 namespace Ui {
 

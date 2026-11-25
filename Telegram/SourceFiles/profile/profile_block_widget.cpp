@@ -8,6 +8,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "profile/profile_block_widget.h"
 
 #include "ui/painter.h"
+
 #include "styles/style_profile.h"
 
 namespace Profile {

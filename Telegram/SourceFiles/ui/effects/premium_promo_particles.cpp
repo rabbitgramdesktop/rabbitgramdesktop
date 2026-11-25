@@ -11,6 +11,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/effects/drifting_particles.h"
 #include "ui/painter.h"
 #include "ui/rect.h"
+
 #include "styles/style_premium.h"
 
 #include <QtCore/QtMath>

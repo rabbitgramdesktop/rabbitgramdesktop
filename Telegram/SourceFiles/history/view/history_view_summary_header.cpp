@@ -12,8 +12,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "core/click_handler_types.h"
 #include "core/ui_integration.h"
 #include "data/data_session.h"
-#include "history/history_item_components.h"
 #include "history/history.h"
+#include "history/history_item_components.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "ui/boxes/about_cocoon_box.h"
@@ -21,13 +21,14 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "ui/chat/chat_style_radius.h"
 #include "ui/effects/ripple_animation.h"
 #include "ui/layers/generic_box.h"
+#include "ui/text/text_options.h"
+#include "ui/text/text_utilities.h"
 #include "ui/painter.h"
 #include "ui/power_saving.h"
 #include "ui/rect.h"
-#include "ui/text/text_options.h"
-#include "ui/text/text_utilities.h"
 #include "ui/ui_utility.h"
 #include "window/window_session_controller.h"
+
 #include "styles/style_chat.h"
 
 #include <algorithm>

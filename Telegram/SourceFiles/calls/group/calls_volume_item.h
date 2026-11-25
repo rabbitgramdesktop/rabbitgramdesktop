@@ -7,8 +7,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #pragma once
 
-#include "ui/rp_widget.h"
 #include "ui/widgets/menu/menu_item_base.h"
+#include "ui/rp_widget.h"
 
 namespace Ui {
 class CrossLineAnimation;

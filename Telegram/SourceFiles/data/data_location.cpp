@@ -7,8 +7,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "data/data_location.h"
 
-#include "ui/image/image.h"
 #include "data/data_file_origin.h"
+#include "ui/image/image.h"
 
 #include <cmath>
 

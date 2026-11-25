@@ -10,14 +10,15 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "rabbit/settings/rabbit_settings.h"
 
 #include "core/file_location.h"
+#include "data/data_file_origin.h"
 #include "data/data_peer.h"
 #include "data/data_photo.h"
 #include "data/data_photo_media.h"
-#include "data/data_file_origin.h"
 #include "data/data_session.h"
-#include "dialogs/dialogs_entry.h"
 #include "dialogs/ui/dialogs_layout.h"
+#include "dialogs/dialogs_entry.h"
 #include "ui/painter.h"
+
 #include "styles/style_dialogs.h"
 
 namespace Dialogs::Ui {
