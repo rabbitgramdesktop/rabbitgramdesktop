@@ -1969,12 +1969,10 @@ private:
 	void paintCover(Painter &p, const QRect &rect);
 	void paintEmojis(Painter &p, const QRect &card);
 	void paintText(Painter &p, const QRect &card, const QRect &cover);
-	void paintDefaultCoverIcon(Painter &p, const QRect &rect);
 	void handleClick();
 
 	struct CardThemeColors {
-		QColor bgTop;
-		QColor bgBottom;
+		QColor bg;
 		QColor text;
 		QColor textSecondary;
 		QColor emoji;
@@ -2002,7 +2000,6 @@ private:
 	std::shared_ptr<Data::DocumentMedia> _currentMedia;
 	std::unique_ptr<Ui::Text::CustomEmoji> _patternEmoji;
 	DocumentId _patternEmojiId = 0;
-	QString _patternCustomEmojiId;
 
 	bool _isPlaying = false;
 	rpl::lifetime _lifetime;
@@ -2064,7 +2061,7 @@ ProfileMusicCard::ProfileMusicCard(
 
 	_user->session().changes().peerFlagsValue(
 		_user,
-		Data::PeerUpdate::Flag::EmojiStatus | Data::PeerUpdate::Flag::FullInfo
+		Data::PeerUpdate::Flag::FullInfo
 	) | rpl::on_next([=] {
 		setupPatternEmoji();
 	}, _lifetime);
@@ -2146,27 +2143,15 @@ void ProfileMusicCard::setupPatternEmoji() {
 	if (emojiDocId) {
 		if (_patternEmojiId != emojiDocId) {
 			_patternEmojiId = emojiDocId;
-			_patternCustomEmojiId = QString();
 			const auto doc = _user->owner().document(emojiDocId);
 			_patternEmoji = _user->owner().customEmojiManager().create(
 				doc,
 				[=] { update(); },
 				Data::CustomEmojiSizeTag::Normal);
 		}
-	} else if (const auto statusId = _user->emojiStatusId()) {
-		const auto customId = Data::EmojiStatusCustomId(statusId);
-		if (_patternCustomEmojiId != customId) {
-			_patternCustomEmojiId = customId;
-			_patternEmojiId = 0;
-			_patternEmoji = _user->owner().customEmojiManager().create(
-				customId,
-				[=] { update(); },
-				Data::CustomEmojiSizeTag::Normal);
-		}
 	} else {
 		_patternEmoji = nullptr;
 		_patternEmojiId = 0;
-		_patternCustomEmojiId = QString();
 	}
 }
 
@@ -2191,9 +2176,7 @@ void ProfileMusicCard::updateMetadata(
 	_coverTheme = Rabbit::Player::CoverTheme();
 
 	_titleText.setText(st::semiboldTextStyle, _title);
-	const auto performerDisplay = _performer.trimmed().isEmpty()
-		? QString::fromUtf8("Неизвестен")
-		: _performer;
+	const auto performerDisplay = _performer.trimmed();
 	_performerText.setText(st::defaultTextStyle, performerDisplay);
 	_albumText.setText(st::defaultTextStyle, QString());
 
@@ -2207,10 +2190,6 @@ void ProfileMusicCard::updateMetadata(
 		}
 		_currentMedia->thumbnailWanted(item ? item->fullId() : Data::FileOrigin());
 	}
-
-	document->save(
-		item ? item->fullId() : Data::FileOrigin(),
-		QString());
 
 	Rabbit::Player::ExtractEmbeddedMetadata(
 		document,
@@ -2259,34 +2238,6 @@ void ProfileMusicCard::handleClick() {
 	::Media::Player::instance()->playPause({ _document, msgId });
 }
 
-void ProfileMusicCard::paintDefaultCoverIcon(Painter &p, const QRect &rect) {
-	p.save();
-	p.setRenderHint(QPainter::Antialiasing);
-
-	const auto cx = rect.center().x();
-	const auto cy = rect.center().y();
-	const auto noteW = rect.width() / 4;
-	const auto noteH = rect.height() / 3;
-
-	QPainterPath notePath;
-	const auto headRadius = noteW / 3.;
-	notePath.addEllipse(QPointF(cx - noteW / 2., cy + noteH / 3.), headRadius, headRadius * 0.75);
-	notePath.addEllipse(QPointF(cx + noteW / 2., cy + noteH / 4.), headRadius, headRadius * 0.75);
-
-	const auto iconColor = _coverTheme.valid
-		? _coverTheme.text
-		: st::windowFg->c;
-	p.fillPath(notePath, iconColor);
-
-	QPen stemPen(iconColor, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-	p.setPen(stemPen);
-	p.drawLine(QPointF(cx - noteW / 2. + headRadius, cy + noteH / 3.), QPointF(cx - noteW / 2. + headRadius, cy - noteH / 2.));
-	p.drawLine(QPointF(cx + noteW / 2. + headRadius, cy + noteH / 4.), QPointF(cx + noteW / 2. + headRadius, cy - noteH / 2. - 3));
-	p.drawLine(QPointF(cx - noteW / 2. + headRadius, cy - noteH / 2.), QPointF(cx + noteW / 2. + headRadius, cy - noteH / 2. - 3));
-
-	p.restore();
-}
-
 void ProfileMusicCard::paintCover(Painter &p, const QRect &rect) {
 	QPainterPath coverClip;
 	coverClip.addRoundedRect(rect, kMusicCoverRadius, kMusicCoverRadius);
@@ -2303,16 +2254,13 @@ void ProfileMusicCard::paintCover(Painter &p, const QRect &rect) {
 		PainterHighQualityEnabler hq(p);
 		p.drawPixmap(rect, _currentMedia->thumbnail()->pix(rect.size()));
 	} else {
-		QLinearGradient grad(rect.topLeft(), rect.bottomRight());
-		if (_coverTheme.valid) {
-			grad.setColorAt(0.0, _coverTheme.buttonBg);
-			grad.setColorAt(1.0, _coverTheme.buttonBgOver);
-		} else {
-			grad.setColorAt(0.0, st::windowBgOver->c);
-			grad.setColorAt(1.0, anim::color(st::windowBgOver->c, st::windowBg->c, 0.5));
-		}
-		p.fillRect(rect, grad);
-		paintDefaultCoverIcon(p, rect);
+		const auto colors = themeColors();
+		p.fillRect(rect, anim::color(colors.bg, colors.text, 0.08));
+		Rabbit::Player::PaintDefaultCoverIcon(
+			p,
+			rect,
+			colors.textSecondary,
+			0.50);
 	}
 
 	p.restore();
@@ -2321,37 +2269,30 @@ void ProfileMusicCard::paintCover(Painter &p, const QRect &rect) {
 ProfileMusicCard::CardThemeColors ProfileMusicCard::themeColors() const {
 	if (!_hasCover || !_coverTheme.valid) {
 		return {
-			.bgTop = st::windowBgOver->c,
-			.bgBottom = st::windowBgOver->c,
+			.bg = st::windowBgOver->c,
 			.text = st::windowFg->c,
 			.textSecondary = st::windowSubTextFg->c,
 			.emoji = st::windowSubTextFg->c,
 		};
 	}
 
-	int hue = _coverTheme.accent.hslHue();
-	if (hue < 0) {
-		hue = _coverTheme.backgroundTop.hslHue();
-	}
-	if (hue < 0) {
-		hue = 220;
-	}
-
-	const auto origSat = _coverTheme.accent.hslSaturation();
-	const auto sat = std::clamp(static_cast<int>(origSat * 1.25), 110, 190);
-
-	// Deep tinted background according to user guidance:
-	// e.g. #163A43 (H: 192, S: 129, L: 45), #312817 (H: 39, S: 92, L: 36)
-	const auto bgTop = QColor::fromHsl(hue, sat, 48);
-	const auto bgBottom = QColor::fromHsl(hue, std::clamp(static_cast<int>(sat * 0.9), 95, 175), 38);
-
-	const auto text = QColor(255, 255, 255);
-	const auto textSecondary = QColor(255, 255, 255, 175);
-	const auto emoji = QColor::fromHsl(hue, sat, 14);
+	const auto bg = anim::color(
+		st::windowBgOver->c,
+		_coverTheme.accent,
+		0.26);
+	const auto isDarkBg = (bg.lightness() < 140);
+	const auto text = isDarkBg
+		? QColor(255, 255, 255)
+		: QColor(20, 20, 25);
+	const auto textSecondary = isDarkBg
+		? QColor(255, 255, 255, 180)
+		: QColor(20, 20, 25, 175);
+	const auto emoji = isDarkBg
+		? QColor(255, 255, 255, 110)
+		: anim::color(bg, QColor(0, 0, 0), 0.35);
 
 	return {
-		.bgTop = bgTop,
-		.bgBottom = bgBottom,
+		.bg = bg,
 		.text = text,
 		.textSecondary = textSecondary,
 		.emoji = emoji,
@@ -2415,11 +2356,16 @@ void ProfileMusicCard::paintText(Painter &p, const QRect &card, const QRect &cov
 
 	const auto titleH = st::semiboldFont->height;
 	const auto subH = st::normalFont->height;
+	const auto hasPerformer = !_performer.trimmed().isEmpty();
 	const auto hasAlbum = !_album.trimmed().isEmpty();
 	const auto lineSpacing = 3;
-	const auto totalH = hasAlbum
-		? (titleH + lineSpacing + subH + lineSpacing + subH)
-		: (titleH + lineSpacing + subH);
+	auto totalH = titleH;
+	if (hasPerformer) {
+		totalH += lineSpacing + subH;
+	}
+	if (hasAlbum) {
+		totalH += lineSpacing + subH;
+	}
 
 	int textY = card.top() + (card.height() - totalH) / 2;
 
@@ -2428,9 +2374,11 @@ void ProfileMusicCard::paintText(Painter &p, const QRect &card, const QRect &cov
 	_titleText.drawLeftElided(p, textLeft, textY, textWidth, width());
 	textY += titleH + lineSpacing;
 
-	p.setPen(colors.textSecondary);
-	_performerText.drawLeftElided(p, textLeft, textY, textWidth, width());
-	textY += subH + lineSpacing;
+	if (hasPerformer) {
+		p.setPen(colors.textSecondary);
+		_performerText.drawLeftElided(p, textLeft, textY, textWidth, width());
+		textY += subH + lineSpacing;
+	}
 
 	if (hasAlbum) {
 		p.setPen(colors.textSecondary);
@@ -2448,14 +2396,7 @@ void ProfileMusicCard::paintEvent(QPaintEvent *e) {
 	auto hq = PainterHighQualityEnabler(p);
 
 	const auto colors = themeColors();
-	if (_hasCover && _coverTheme.valid) {
-		QLinearGradient grad(card.topLeft(), card.bottomLeft());
-		grad.setColorAt(0.0, colors.bgTop);
-		grad.setColorAt(1.0, colors.bgBottom);
-		p.setBrush(grad);
-	} else {
-		p.setBrush(st::windowBgOver);
-	}
+	p.setBrush(colors.bg);
 	p.setPen(Qt::NoPen);
 	p.drawRoundedRect(card, kMusicCardRadius, kMusicCardRadius);
 

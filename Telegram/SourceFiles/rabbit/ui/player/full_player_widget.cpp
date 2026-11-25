@@ -2147,31 +2147,6 @@ void FullPlayerWidget::updatePlayPauseGeometry() {
 	}
 }
 
-void FullPlayerWidget::paintDefaultCoverIcon(QPainter &p, const QRect &rect) {
-	p.save();
-	p.setRenderHint(QPainter::Antialiasing);
-
-	const auto cx = rect.center().x();
-	const auto cy = rect.center().y();
-	const auto noteW = rect.width() / 4;
-	const auto noteH = rect.height() / 3;
-
-	QPainterPath notePath;
-	const auto headRadius = noteW / 3;
-	notePath.addEllipse(QPointF(cx - noteW / 2, cy + noteH / 3), headRadius, headRadius * 0.75);
-	notePath.addEllipse(QPointF(cx + noteW / 2, cy + noteH / 4), headRadius, headRadius * 0.75);
-
-	p.fillPath(notePath, QColor(255, 255, 255, 220));
-
-	QPen stemPen(QColor(255, 255, 255, 220), 3.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
-	p.setPen(stemPen);
-	p.drawLine(QPointF(cx - noteW / 2 + headRadius, cy + noteH / 3), QPointF(cx - noteW / 2 + headRadius, cy - noteH / 2));
-	p.drawLine(QPointF(cx + noteW / 2 + headRadius, cy + noteH / 4), QPointF(cx + noteW / 2 + headRadius, cy - noteH / 2 - 4));
-	p.drawLine(QPointF(cx - noteW / 2 + headRadius, cy - noteH / 2), QPointF(cx + noteW / 2 + headRadius, cy - noteH / 2 - 4));
-
-	p.restore();
-}
-
 void FullPlayerWidget::paintEvent(QPaintEvent *e) {
 	Painter p(this);
 
@@ -2216,7 +2191,11 @@ void FullPlayerWidget::paintEvent(QPaintEvent *e) {
 			grad.setColorAt(1.0, anim::color(st::activeButtonBg->c, st::windowBg->c, 0.4));
 			p.fillRect(_coverRect, grad);
 
-			paintDefaultCoverIcon(p, _coverRect);
+			PaintDefaultCoverIcon(
+				p,
+				_coverRect,
+				QColor(255, 255, 255, 220),
+				0.44);
 		}
 
 		p.setClipping(false);

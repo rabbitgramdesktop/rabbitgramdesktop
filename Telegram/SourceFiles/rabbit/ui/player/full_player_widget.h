@@ -90,7 +90,6 @@ private:
 	void handleSeekProgress(float64 progress);
 	void handleSeekFinished(float64 progress);
 	void applyVolumeChange(float64 volume);
-	void paintDefaultCoverIcon(QPainter &p, const QRect &rect);
 	void updateSlide();
 	void updateCoverTheme();
 	void applyCoverTheme(const CoverTheme &theme);

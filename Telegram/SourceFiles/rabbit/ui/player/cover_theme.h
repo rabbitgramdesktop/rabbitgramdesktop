@@ -54,4 +54,10 @@ void ExtractEmbeddedCover(
 	not_null<DocumentData*> document,
 	Fn<void(QImage)> callback);
 
+void PaintDefaultCoverIcon(
+	QPainter &p,
+	const QRect &rect,
+	const QColor &color,
+	float64 scale = 0.46);
+
 } // namespace Rabbit::Player
