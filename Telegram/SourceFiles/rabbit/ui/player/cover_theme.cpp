@@ -366,4 +366,29 @@ void PaintDefaultCoverIcon(
 	p.restore();
 }
 
+QImage PrepareCoverImage(
+		const QImage &source,
+		QSize targetSize,
+		int dpr) {
+	if (source.isNull() || targetSize.isEmpty()) {
+		return QImage();
+	}
+	const auto factor = std::max(1, dpr);
+	const auto pixelSize = targetSize * factor;
+	auto scaled = source.scaled(
+		pixelSize,
+		Qt::KeepAspectRatioByExpanding,
+		Qt::SmoothTransformation);
+	if (scaled.isNull()) {
+		return QImage();
+	}
+	if (scaled.size() != pixelSize) {
+		const auto x = std::max(0, (scaled.width() - pixelSize.width()) / 2);
+		const auto y = std::max(0, (scaled.height() - pixelSize.height()) / 2);
+		scaled = scaled.copy(x, y, pixelSize.width(), pixelSize.height());
+	}
+	scaled.setDevicePixelRatio(factor);
+	return scaled;
+}
+
 } // namespace Rabbit::Player

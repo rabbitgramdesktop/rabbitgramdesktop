@@ -140,6 +140,10 @@ private:
 	bool _extractingCover = false;
 	int _coverExtractionSeq = 0;
 	QImage _embeddedCover;
+	mutable QImage _scaledCover;
+	mutable QSize _scaledCoverSize;
+	mutable int _scaledCoverDpr = 0;
+	mutable qint64 _scaledCoverCacheKey = 0;
 
 	CoverTheme _coverTheme;
 	CoverTheme _prevCoverTheme;

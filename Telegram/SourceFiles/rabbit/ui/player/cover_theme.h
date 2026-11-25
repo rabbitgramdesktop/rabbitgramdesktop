@@ -60,4 +60,9 @@ void PaintDefaultCoverIcon(
 	const QColor &color,
 	float64 scale = 0.46);
 
+[[nodiscard]] QImage PrepareCoverImage(
+	const QImage &source,
+	QSize targetSize,
+	int dpr);
+
 } // namespace Rabbit::Player

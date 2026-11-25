@@ -1994,6 +1994,10 @@ private:
 	Ui::Text::String _albumText;
 
 	QImage _cover;
+	mutable QImage _scaledCover;
+	mutable QSize _scaledCoverSize;
+	mutable int _scaledCoverDpr = 0;
+	mutable qint64 _scaledCoverCacheKey = 0;
 	bool _hasCover = false;
 	Rabbit::Player::CoverTheme _coverTheme;
 
@@ -2244,12 +2248,31 @@ void ProfileMusicCard::paintCover(Painter &p, const QRect &rect) {
 	p.save();
 	p.setClipPath(coverClip);
 
-	if (_hasCover && !_cover.isNull()) {
-		PainterHighQualityEnabler hq(p);
-		p.drawImage(rect, _cover.scaled(
-			rect.size() * style::DevicePixelRatio(),
-			Qt::KeepAspectRatioByExpanding,
-			Qt::SmoothTransformation));
+	const auto thumbOriginal = (_currentMedia && _currentMedia->thumbnail())
+		? _currentMedia->thumbnail()->original()
+		: QImage();
+	const auto &coverSource = (_hasCover && !_cover.isNull())
+		? _cover
+		: thumbOriginal;
+
+	if (!coverSource.isNull()) {
+		const auto dpr = style::DevicePixelRatio();
+		const auto key = coverSource.cacheKey();
+		if (_scaledCover.isNull()
+			|| _scaledCoverSize != rect.size()
+			|| _scaledCoverDpr != dpr
+			|| _scaledCoverCacheKey != key) {
+			_scaledCover = Rabbit::Player::PrepareCoverImage(
+				coverSource,
+				rect.size(),
+				dpr);
+			_scaledCoverSize = rect.size();
+			_scaledCoverDpr = dpr;
+			_scaledCoverCacheKey = key;
+		}
+		if (!_scaledCover.isNull()) {
+			p.drawImage(rect.topLeft(), _scaledCover);
+		}
 	} else if (_currentMedia && _currentMedia->thumbnail()) {
 		PainterHighQualityEnabler hq(p);
 		p.drawPixmap(rect, _currentMedia->thumbnail()->pix(rect.size()));

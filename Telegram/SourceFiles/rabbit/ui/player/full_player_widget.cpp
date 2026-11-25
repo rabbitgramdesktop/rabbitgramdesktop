@@ -2172,10 +2172,31 @@ void FullPlayerWidget::paintEvent(QPaintEvent *e) {
 		p.setClipPath(clip);
 
 		auto drewThumbnail = false;
-		if (!_embeddedCover.isNull()) {
-			PainterHighQualityEnabler hq(p);
-			p.drawImage(_coverRect, _embeddedCover);
-			drewThumbnail = true;
+		const auto thumbOriginal = (_currentMedia && _currentMedia->thumbnail())
+			? _currentMedia->thumbnail()->original()
+			: QImage();
+		const auto &coverSource = !_embeddedCover.isNull()
+			? _embeddedCover
+			: thumbOriginal;
+		if (!coverSource.isNull()) {
+			const auto dpr = style::DevicePixelRatio();
+			const auto key = coverSource.cacheKey();
+			if (_scaledCover.isNull()
+				|| _scaledCoverSize != _coverRect.size()
+				|| _scaledCoverDpr != dpr
+				|| _scaledCoverCacheKey != key) {
+				_scaledCover = PrepareCoverImage(
+					coverSource,
+					_coverRect.size(),
+					dpr);
+				_scaledCoverSize = _coverRect.size();
+				_scaledCoverDpr = dpr;
+				_scaledCoverCacheKey = key;
+			}
+			if (!_scaledCover.isNull()) {
+				p.drawImage(_coverRect.topLeft(), _scaledCover);
+				drewThumbnail = true;
+			}
 		} else if (_currentMedia) {
 			if (const auto img = _currentMedia->thumbnail()) {
 				PainterHighQualityEnabler hq(p);
