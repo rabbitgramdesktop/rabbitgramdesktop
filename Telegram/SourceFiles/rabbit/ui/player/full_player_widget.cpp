@@ -35,8 +35,15 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "rabbit/settings/rabbit_settings.h"
 #include "rabbit/ui/player/player_settings_box.h"
 #include "rabbit/ui/player/cover_theme.h"
+#include "rabbit/ui/player/lyrics_provider.h"
+#include "rabbit/ui/player/lyrics_widget.h"
+
+#include "styles/style_rabbit_assets.h"
+
+#include <cmath>
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
+#include "ui/widgets/marquee_label.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/resize_area.h"
 #include "ui/widgets/popup_menu.h"
@@ -62,6 +69,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "styles/style_info_profile_top_bar.h"
 #include "styles/style_iv.h"
 #include "styles/style_rabbit_assets.h"
+
+#include <cmath>
 #include "media/player/media_player_button.h"
 
 #include <QtGui/QPainterPath>
@@ -265,16 +274,15 @@ private:
 class SpeedPillButton final : public Ui::RippleButton {
 public:
 	explicit SpeedPillButton(QWidget *parent)
-	: RippleButton(parent, st::defaultRippleAnimation)
-	, _layout(st::mediaPlayerSpeedButton, [=] { update(); }, 1.) {
+	: RippleButton(parent, st::defaultRippleAnimation) {
 		setCursor(style::cur_pointer);
 	}
 
-	void setCustomColors(QColor outline, QColor bgOver, QColor iconColor) {
-		_outline = outline;
+	void setCustomColors(QColor bg, QColor bgOver, QColor textColor, QColor accent = QColor()) {
+		_bg = bg;
 		_bgOver = bgOver;
-		_iconColor = iconColor;
-		_layout.setIconColorOverride(iconColor.isValid() ? std::make_optional(iconColor) : std::nullopt);
+		_textColor = textColor;
+		_accent = accent;
 		update();
 	}
 
@@ -282,7 +290,6 @@ public:
 		const auto rounded = base::SafeRound(speed * 10.) / 10.;
 		if (!Media::EqualSpeeds(_speed, rounded)) {
 			_speed = rounded;
-			_layout.setSpeed(rounded);
 			update();
 		}
 	}
@@ -300,28 +307,26 @@ protected:
 		const auto radius = r.height() / 2.;
 		const auto over = _a_over.value(isOver() ? 1. : 0.);
 
-		const auto defaultBgOver = anim::color(
-			st::windowBgOver->c,
-			anim::color(st::windowBgOver->c, st::windowFg->c, 0.10),
+		const auto defBg = st::windowBgOver->c;
+		const auto defBgOver = anim::color(st::windowBgOver->c, st::windowFg->c, 0.08);
+		const auto normalBg = anim::color(
+			_bg.isValid() ? _bg : defBg,
+			_bgOver.isValid() ? _bgOver : defBgOver,
 			over);
-		const auto hoverBg = _bgOver.isValid()
-			? anim::color(QColor(0, 0, 0, 0), _bgOver, over)
-			: anim::color(QColor(0, 0, 0, 0), defaultBgOver, over);
 
-		const auto penColor = _outline.isValid()
-			? _outline
-			: anim::color(st::windowSubTextFg->c, st::windowFg->c, over);
+		p.setPen(Qt::NoPen);
+		p.setBrush(normalBg);
+		p.drawRoundedRect(r, radius, radius);
 
-		p.setPen(QPen(penColor, 1.5));
-		p.setBrush(hoverBg);
-		p.drawRoundedRect(QRectF(r).adjusted(0.75, 0.75, -0.75, -0.75), radius, radius);
-
-		p.save();
-		p.translate(
-			(r.width() - st::mediaPlayerSpeedButton.size.width()) / 2,
-			(r.height() - st::mediaPlayerSpeedButton.size.height()) / 2);
-		_layout.paint(p, isOver(), !Media::EqualSpeeds(_speed, 1.));
-		p.restore();
+		const auto isCustomSpeed = !Media::EqualSpeeds(_speed, 1.);
+		const auto baseFg = _textColor.isValid() ? _textColor : st::windowFg->c;
+		const auto activeFg = _accent.isValid() ? _accent : st::activeButtonBg->c;
+		p.setPen(isCustomSpeed ? activeFg : baseFg);
+		p.setFont(st::semiboldFont);
+		const auto label = (std::abs(_speed - std::round(_speed)) < 0.05)
+			? u"%1x"_q.arg(int(std::round(_speed)))
+			: u"%1x"_q.arg(_speed, 0, 'f', 1);
+		p.drawText(r, Qt::AlignCenter, label);
 	}
 
 	void mousePressEvent(QMouseEvent *e) override {
@@ -344,13 +349,60 @@ protected:
 	}
 
 private:
-	Media::Player::SpeedButtonLayout _layout;
 	float64 _speed = 1.0;
-	QColor _outline;
+	QColor _bg;
 	QColor _bgOver;
-	QColor _iconColor;
+	QColor _textColor;
+	QColor _accent;
 	Fn<void(QPoint)> _contextMenuCallback;
 	Ui::Animations::Simple _a_over;
+};
+
+class VolumeIconButton final : public Ui::RpWidget {
+public:
+	explicit VolumeIconButton(QWidget *parent)
+	: RpWidget(parent) {
+		setCursor(style::cur_pointer);
+		resize(26, 26);
+	}
+
+	void setIcon(const style::icon *icon) {
+		if (_icon != icon) {
+			_icon = icon;
+			update();
+		}
+	}
+
+	void setIconColorOverride(std::optional<QColor> color) {
+		_customFg = color;
+		update();
+	}
+
+	void setClickedCallback(Fn<void()> callback) {
+		_clicked = std::move(callback);
+	}
+
+protected:
+	void paintEvent(QPaintEvent *e) override {
+		Painter p(this);
+		if (_icon) {
+			_icon->paintInCenter(p, rect(), _customFg.value_or(st::windowFg->c));
+		}
+	}
+
+	void mousePressEvent(QMouseEvent *e) override {
+		if (e->button() == Qt::LeftButton && _clicked) {
+			_clicked();
+			e->accept();
+			return;
+		}
+		RpWidget::mousePressEvent(e);
+	}
+
+private:
+	const style::icon *_icon = nullptr;
+	std::optional<QColor> _customFg;
+	Fn<void()> _clicked;
 };
 
 class QueuePillButton final : public Ui::RippleButton {
@@ -411,7 +463,12 @@ protected:
 
 		if (_icon) {
 			const auto normalFg = _iconColor.isValid() ? _iconColor : st::windowFg->c;
-			const auto activeFg = Qt::white;
+			const auto lum = 0.299 * activeBg.red()
+				+ 0.587 * activeBg.green()
+				+ 0.114 * activeBg.blue();
+			const auto activeFg = (lum > 142.0)
+				? QColor(20, 20, 25)
+				: QColor(255, 255, 255);
 			const auto fg = anim::color(normalFg, activeFg, activeProgress);
 			_icon->paintInCenter(p, r, fg);
 		}
@@ -427,6 +484,82 @@ protected:
 
 private:
 	const style::icon *_icon = nullptr;
+	bool _active = false;
+	QColor _bg;
+	QColor _bgOver;
+	QColor _iconColor;
+	QColor _accent;
+	Ui::Animations::Simple _a_over;
+	Ui::Animations::Simple _a_active;
+};
+
+class LyricsPillButton final : public Ui::RippleButton {
+public:
+	explicit LyricsPillButton(QWidget *parent)
+	: RippleButton(parent, st::defaultRippleAnimation) {
+		setCursor(style::cur_pointer);
+	}
+
+	void setCustomColors(QColor bg, QColor bgOver, QColor iconColor, QColor accent) {
+		_bg = bg;
+		_bgOver = bgOver;
+		_iconColor = iconColor;
+		_accent = accent;
+		update();
+	}
+
+	void setActive(bool active) {
+		if (_active == active) {
+			return;
+		}
+		_active = active;
+		_a_active.start([=] { update(); }, _active ? 0. : 1., _active ? 1. : 0., crl::time(200));
+	}
+
+protected:
+	void paintEvent(QPaintEvent *e) override {
+		Painter p(this);
+		p.setRenderHint(QPainter::Antialiasing);
+
+		const auto over = _a_over.value(isOver() ? 1. : 0.);
+		const auto active = _a_active.value(_active ? 1. : 0.);
+		const auto defBg = st::windowBgOver->c;
+		const auto defBgOver = anim::color(st::windowBgOver->c, st::windowFg->c, 0.08);
+		const auto defAccent = st::activeButtonBg->c;
+
+		const auto baseBg = anim::color(
+			_bg.isValid() ? _bg : defBg,
+			_bgOver.isValid() ? _bgOver : defBgOver,
+			over);
+		const auto activeBg = anim::color(
+			_accent.isValid() ? _accent : defAccent,
+			Qt::white,
+			over * 0.15);
+		const auto bg = anim::color(baseBg, activeBg, active);
+
+		p.setPen(Qt::NoPen);
+		p.setBrush(bg);
+		p.drawRoundedRect(rect(), height() / 2., height() / 2.);
+
+		const auto fgBase = _iconColor.isValid() ? _iconColor : st::windowFg->c;
+		const auto lum = 0.299 * activeBg.red()
+			+ 0.587 * activeBg.green()
+			+ 0.114 * activeBg.blue();
+		const auto fgActive = (lum > 142.0)
+			? QColor(20, 20, 25)
+			: QColor(255, 255, 255);
+		const auto fg = anim::color(fgBase, fgActive, active);
+		st::playerLyricsIcon.paintInCenter(p, rect(), fg);
+	}
+
+	void onStateChanged(State was, StateChangeSource source) override {
+		RippleButton::onStateChanged(was, source);
+		if ((was & StateFlag::Over) != (isOver() ? StateFlag::Over : State())) {
+			_a_over.start([=] { update(); }, isOver() ? 0. : 1., isOver() ? 1. : 0., st::universalDuration);
+		}
+	}
+
+private:
 	bool _active = false;
 	QColor _bg;
 	QColor _bgOver;
@@ -609,9 +742,9 @@ protected:
 		const auto r = rect();
 		const auto overFactor = _a_hover.value((_isOver || _isDragging) ? 1. : 0.);
 
-		const auto restingHeight = 6.0;
-		const auto expandedHeight = 10.0;
-		const auto trackHeight = anim::interpolate(restingHeight, expandedHeight, overFactor);
+		const auto restingHeight = 4.0;
+		const auto expandedHeight = 9.0;
+		const auto trackHeight = restingHeight + (expandedHeight - restingHeight) * overFactor;
 		const auto trackRadius = trackHeight / 2.0;
 		const auto trackY = (r.height() - trackHeight) / 2.0;
 
@@ -622,10 +755,10 @@ protected:
 		const auto totalWidth = static_cast<float64>(r.width());
 		const auto activeWidth = std::clamp(_value * totalWidth, 0.0, totalWidth);
 
-		const auto restingThumbH = 14.0;
+		const auto restingThumbH = 12.0;
 		const auto expandedThumbH = 18.0;
-		const auto thumbH = anim::interpolate(restingThumbH, expandedThumbH, overFactor);
-		const auto thumbW = 4.0;
+		const auto thumbH = restingThumbH + (expandedThumbH - restingThumbH) * overFactor;
+		const auto thumbW = 3.5 + 1.5 * overFactor;
 		const auto thumbX = std::clamp(activeWidth, thumbW / 2.0, totalWidth - thumbW / 2.0);
 		const auto thumbY = (r.height() - thumbH) / 2.0;
 
@@ -797,7 +930,9 @@ public:
 	void setCustomColors(const CoverTheme &theme) {
 		_coverTheme = theme;
 		const auto bg = _coverTheme.valid
-			? anim::color(_coverTheme.backgroundTop, Qt::black, 0.25)
+			? (_coverTheme.backgroundTop.lightness() < 128
+				? anim::color(_coverTheme.backgroundTop, Qt::black, 0.18)
+				: anim::color(_coverTheme.backgroundTop, Qt::white, 0.20))
 			: st::windowBg->c;
 		_listBg.update(bg);
 		if (theme.valid) {
@@ -1093,7 +1228,7 @@ FullPlayerWidget::FullPlayerWidget(
 , _moreButton(this, &st::infoProfileTopBarActionMore)
 , _headerTitle(this, st::boxTitle)
 , _headerSubtitle(this, st::defaultFlatLabel)
-, _trackTitle(this, st::boxTitle)
+, _trackTitle(this, _trackTitleText.value(), st::boxTitle)
 , _trackPerformer(this, st::defaultFlatLabel)
 , _progressSlider(this, st::mediaPlayerPlayback)
 , _timePassedLabel(this, st::defaultFlatLabel)
@@ -1104,10 +1239,18 @@ FullPlayerWidget::FullPlayerWidget(
 , _nextButton(this, &st::mediaPlayerNextButton.icon)
 , _repeatButton(this, st::mediaPlayerRepeatButton)
 , _speedButton(this)
-, _volumeButton(this, st::mediaPlayerVolumeToggle)
+, _volumeButton(this)
 , _volumeSlider(this, st::mediaPlayerPanelPlayback)
-, _queueButton(this, &st::menuIconReorder)
-, _queuePanel(this, _controller) {
+, _lyricsButton(this)
+, _queueButton(this, &st::playerQueueIcon)
+, _lyricsWidget(this)
+, _queuePanel(this, _controller)
+, _a_beatTicker([=](crl::time now) {
+	if (!stepBeatAnimation(now)) {
+		_a_beatTicker.stop();
+	}
+	update();
+}) {
 
 	setAttribute(Qt::WA_OpaquePaintEvent);
 	setFocusPolicy(Qt::StrongFocus);
@@ -1167,6 +1310,12 @@ FullPlayerWidget::FullPlayerWidget(
 	RabbitSettings::JsonSettings::Events(u"player_cover_colors_fullscreen"_q
 	) | rpl::on_next([=] {
 		updateCoverTheme();
+	}, lifetime());
+
+	RabbitSettings::JsonSettings::Events(u"player_beat_background"_q
+	) | rpl::on_next([=] {
+		ensureBeatTicker();
+		update();
 	}, lifetime());
 
 	updateSongDetails();
@@ -1281,6 +1430,33 @@ void FullPlayerWidget::setupControls() {
 
 	_queueButton->setClickedCallback([=] {
 		toggleQueue();
+	});
+
+	_lyricsButton->setClickedCallback([=] {
+		toggleLyrics();
+	});
+
+	_lyricsWidget->hide();
+	_lyricsWidget->setSeekCallback([=](crl::time timeMs) {
+		if (_lastDurationMs <= 0) {
+			return;
+		}
+		const auto progress = std::clamp(
+			float64(timeMs) / float64(_lastDurationMs),
+			0.0,
+			1.0);
+		Media::Player::instance()->startSeeking(AudioMsgId::Type::Song);
+		Media::Player::instance()->finishSeeking(AudioMsgId::Type::Song, progress);
+	});
+	_lyricsWidget->setRetryCallback([=] {
+		if (_currentDocument) {
+			const auto name = Ui::Text::FormatSongNameFor(_currentDocument);
+			const auto composed = name.composedName();
+			const auto title = composed.title.isEmpty()
+				? _currentDocument->filename()
+				: composed.title;
+			updateLyricsForCurrentTrack(title, composed.performer, QString(), true);
+		}
 	});
 
 	_volumeButton->setClickedCallback([=] {
@@ -1632,14 +1808,22 @@ void FullPlayerWidget::applyCoverTheme(const CoverTheme &theme) {
 
 		_closeButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.text);
 		_moreButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.text);
-		_speedButton->setCustomColors(theme.outline, theme.buttonBgOver, theme.text);
+		_speedButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.text, theme.accent);
+		_lyricsButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.text, theme.accent);
 		_queueButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.text, theme.accent);
-		_prevButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.accentSecondary);
-		_nextButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.accentSecondary);
+		_prevButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.text);
+		_nextButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.text);
+		const auto accentLum = 0.299 * theme.accent.red()
+			+ 0.587 * theme.accent.green()
+			+ 0.114 * theme.accent.blue();
 		_playPauseButton->setCustomColors(
 			theme.accent,
 			anim::color(theme.accent, Qt::white, 0.15),
-			theme.playPauseFg.isValid() ? theme.playPauseFg : theme.text);
+			theme.playPauseFg.isValid()
+				? theme.playPauseFg
+				: ((accentLum > 142.0)
+					? QColor(20, 20, 25)
+					: QColor(255, 255, 255)));
 
 		_progressSlider->setCustomColors(theme.accent, theme.buttonBg, theme.accent);
 		_volumeSlider->setCustomColors(theme.accent, theme.buttonBg, theme.accent);
@@ -1652,6 +1836,9 @@ void FullPlayerWidget::applyCoverTheme(const CoverTheme &theme) {
 		if (_queuePanel) {
 			_queuePanel->setCustomColors(theme);
 		}
+		if (_lyricsWidget) {
+			_lyricsWidget->setTheme(theme);
+		}
 	} else {
 		_trackTitle->setTextColorOverride(std::nullopt);
 		_trackPerformer->setTextColorOverride(std::nullopt);
@@ -1663,6 +1850,7 @@ void FullPlayerWidget::applyCoverTheme(const CoverTheme &theme) {
 		_closeButton->setCustomColors(QColor(), QColor(), QColor());
 		_moreButton->setCustomColors(QColor(), QColor(), QColor());
 		_speedButton->setCustomColors(QColor(), QColor(), QColor());
+		_lyricsButton->setCustomColors(QColor(), QColor(), QColor(), QColor());
 		_queueButton->setCustomColors(QColor(), QColor(), QColor(), QColor());
 		_prevButton->setCustomColors(QColor(), QColor(), QColor());
 		_nextButton->setCustomColors(QColor(), QColor(), QColor());
@@ -1677,6 +1865,9 @@ void FullPlayerWidget::applyCoverTheme(const CoverTheme &theme) {
 
 		if (_queuePanel) {
 			_queuePanel->setCustomColors(theme);
+		}
+		if (_lyricsWidget) {
+			_lyricsWidget->setTheme(theme);
 		}
 	}
 	update();
@@ -1731,6 +1922,63 @@ void FullPlayerWidget::updateCoverTheme() {
 	}
 }
 
+void FullPlayerWidget::toggleLyrics() {
+	_lyricsShown = !_lyricsShown;
+	_lyricsButton->setActive(_lyricsShown);
+	if (_lyricsShown) {
+		_lyricsWidget->show();
+		_lyricsWidget->raise();
+		if (_queuePanel && !_queuePanel->isHidden()) {
+			_queuePanel->raise();
+		}
+		if (_currentDocument) {
+			const auto name = Ui::Text::FormatSongNameFor(_currentDocument);
+			const auto composed = name.composedName();
+			const auto title = composed.title.isEmpty()
+				? _currentDocument->filename()
+				: composed.title;
+			updateLyricsForCurrentTrack(title, composed.performer, QString());
+		}
+	}
+	_a_lyrics.stop();
+	_a_lyrics.start([=] {
+		updateControlsGeometry();
+		update();
+		if (!_a_lyrics.animating() && !_lyricsShown) {
+			_lyricsWidget->hide();
+		}
+	}, _lyricsShown ? 0. : 1., _lyricsShown ? 1. : 0., crl::time(280), anim::easeOutCubic);
+}
+
+void FullPlayerWidget::updateLyricsForCurrentTrack(
+		const QString &title,
+		const QString &performer,
+		const QString &album,
+		bool forceRefresh) {
+	if (!_currentDocument) {
+		_lyricsWidget->clear();
+		return;
+	}
+	const auto durationSec = (_currentDocument->duration() > 0)
+		? int(_currentDocument->duration() / 1000)
+		: int(_lastDurationMs / 1000);
+	const auto key = performer + u"|"_q + title + u"|"_q + QString::number(durationSec);
+	if (!forceRefresh && _lyricsLoadedKey == key) {
+		return;
+	}
+	_lyricsLoadedKey = key;
+	_lyricsWidget->setLoading();
+
+	const auto seq = ++_lyricsRequestSeq;
+	const auto doc = _currentDocument;
+	FetchLyrics(title, performer, album, durationSec, crl::guard(this, [=](LyricsData data) {
+		if (_currentDocument != doc || _lyricsRequestSeq != seq) {
+			return;
+		}
+		_lyricsWidget->setLyrics(data);
+	}), forceRefresh);
+}
+
 void FullPlayerWidget::updateSongDetails() {
 	const auto current = Media::Player::instance()->current(AudioMsgId::Type::Song);
 	_currentDocument = current.audio();
@@ -1738,13 +1986,16 @@ void FullPlayerWidget::updateSongDetails() {
 
 	if (!_currentDocument) {
 		_songTitle = QString();
-		_trackTitle->setText(QString());
+		_trackTitleText = QString();
 		_trackPerformer->setText(QString());
 		_headerSubtitle->setText(QString());
 		_currentMedia = nullptr;
 		_hasCover = false;
 		_extractingCover = false;
 		_embeddedCover = QImage();
+		++_lyricsRequestSeq;
+		_lyricsLoadedKey.clear();
+		_lyricsWidget->clear();
 		transitionToTheme(CoverTheme());
 		update();
 		return;
@@ -1753,8 +2004,14 @@ void FullPlayerWidget::updateSongDetails() {
 	const auto name = Ui::Text::FormatSongNameFor(_currentDocument);
 	const auto composed = name.composedName();
 	_songTitle = composed.title.isEmpty() ? _currentDocument->filename() : composed.title;
-	_trackTitle->setText(_songTitle);
+	_trackTitleText = _songTitle;
 	_trackPerformer->setText(composed.performer);
+
+	++_lyricsRequestSeq;
+	_lyricsLoadedKey.clear();
+	if (_lyricsShown) {
+		updateLyricsForCurrentTrack(_songTitle, composed.performer, QString());
+	}
 
 	const auto item = _currentDocument->owner().message(_currentContextId);
 	if (item) {
@@ -1831,6 +2088,10 @@ void FullPlayerWidget::updateTrackState(const Media::Player::TrackState &state) 
 		_progressSlider->setValue(std::clamp(progress, 0., 1.));
 		_timePassedLabel->setText(FormatTrackTime(positionMs));
 		_timeTotalLabel->setText(FormatTrackTime(_lastDurationMs));
+		if (_lyricsWidget) {
+			const auto speed = Core::App().settings().audioPlaybackSpeed();
+			_lyricsWidget->setPlaybackState(positionMs, _lastDurationMs, _playing, speed);
+		}
 	}
 
 	if (_currentMedia && !_hasCover && _currentMedia->thumbnail()) {
@@ -1919,21 +2180,105 @@ void FullPlayerWidget::updateOrderButton() {
 void FullPlayerWidget::updateVolumeButton() {
 	const auto volume = Core::App().settings().songVolume();
 	if (volume <= 0.) {
-		_volumeButton->setIconOverride(&st::mediaPlayerVolumeIcon0);
-	} else if (volume < 0.5) {
-		_volumeButton->setIconOverride(&st::mediaPlayerVolumeIcon1);
+		_volumeButton->setIcon(&st::playerVolumeOffIcon);
 	} else {
-		_volumeButton->setIconOverride(nullptr);
+		_volumeButton->setIcon(&st::playerVolumeOnIcon);
 	}
 }
 
 void FullPlayerWidget::updatePlayPauseButton() {
 	_playPauseButton->setPlaying(_playing);
+	_a_coverScale.start(
+		[=] { update(); },
+		_playing ? 0. : 1.,
+		_playing ? 1. : 0.,
+		crl::time(260),
+		anim::easeOutCubic);
+	ensureBeatTicker();
+}
+
+void FullPlayerWidget::showEvent(QShowEvent *e) {
+	RpWidget::showEvent(e);
+	ensureBeatTicker();
+}
+
+void FullPlayerWidget::hideEvent(QHideEvent *e) {
+	RpWidget::hideEvent(e);
+	_a_beatTicker.stop();
+}
+
+void FullPlayerWidget::ensureBeatTicker() {
+	if (!isVisible()) {
+		return;
+	}
+	const auto enabled = RabbitSettings::playerBeatBackground();
+	if ((_playing && enabled) || _beatPulse > 0.005 || _beatEnergy > 0.005) {
+		if (!_a_beatTicker.animating()) {
+			_beatLastTickMs = crl::now();
+			_a_beatTicker.start();
+		}
+	}
+}
+
+bool FullPlayerWidget::stepBeatAnimation(crl::time now) {
+	const auto dtMs = (_beatLastTickMs > 0)
+		? std::clamp(now - _beatLastTickMs, crl::time(1), crl::time(50))
+		: crl::time(16);
+	_beatLastTickMs = now;
+	const auto dt = dtMs / 1000.0;
+
+	const auto enabled = RabbitSettings::playerBeatBackground();
+	float targetBass = 0.0f;
+	float targetEnergy = 0.0f;
+	if (_playing && enabled) {
+		const auto levels = GetAudioReactiveLevels();
+		if (now - levels.timestamp < 500) {
+			targetBass = levels.bass;
+			targetEnergy = levels.energy;
+		}
+	}
+
+	const auto attack = 1.0 - std::exp(-dt * 26.0);
+	const auto decay = 1.0 - std::exp(-dt * 6.5);
+	_beatSmoothBass += (targetBass - _beatSmoothBass) * ((targetBass > _beatSmoothBass) ? attack : decay);
+	_beatAvgBass += (targetBass - _beatAvgBass) * (1.0 - std::exp(-dt * 2.5));
+	_beatEnergy += (targetEnergy - _beatEnergy) * ((targetEnergy > _beatEnergy) ? attack : decay);
+
+	const auto delta = std::max(0.0, _beatSmoothBass - _beatAvgBass * 0.85);
+	const auto targetPulse = (_playing && enabled)
+		? std::clamp(delta * 3.2 + _beatSmoothBass * 0.45, 0.0, 1.0)
+		: 0.0;
+	_beatPulse += (targetPulse - _beatPulse) * ((targetPulse > _beatPulse) ? (1.0 - std::exp(-dt * 28.0)) : (1.0 - std::exp(-dt * 7.5)));
+
+	_beatPhase += dt * (0.65 + 1.8 * _beatEnergy + 1.4 * _beatPulse);
+	if (_beatPhase > 6283.18) {
+		_beatPhase -= 6283.18;
+	}
+
+	return (_playing && enabled) || (_beatPulse > 0.004) || (_beatEnergy > 0.004) || (_beatSmoothBass > 0.004);
 }
 
 void FullPlayerWidget::resizeEvent(QResizeEvent *e) {
 	updateControlsGeometry();
 	RpWidget::resizeEvent(e);
+}
+
+int FullPlayerWidget::controlsAreaWidth() const {
+	const auto w = width();
+	if (w <= 0) {
+		return 0;
+	}
+	const auto isNarrow = (w < 700);
+	const auto isQueueShown = (_queuePanel && !_queuePanel->isHidden());
+	const auto queueFullscreen = isQueueShown && isNarrow;
+	const auto queueW = (isQueueShown && !queueFullscreen) ? _queuePanel->currentWidth() : 0;
+	const auto availableW = w - queueW;
+	if (availableW < 720) {
+		return availableW;
+	}
+	const auto splitLeftW = std::clamp(int(availableW * 0.46), 320, 460);
+	const auto lyricsP = _a_lyrics.value(_lyricsShown ? 1. : 0.);
+	return anim::interpolate(availableW, splitLeftW, lyricsP);
 }
 
 void FullPlayerWidget::updateControlsGeometry() {
@@ -1992,35 +2337,65 @@ void FullPlayerWidget::updateControlsGeometry() {
 		_headerSubtitle->moveToLeft((availableW - _headerSubtitle->width()) / 2, topBarY + 18);
 	}
 
+	const auto controlsW = controlsAreaWidth();
+	const auto isSplitLyrics = (availableW >= 720);
+
 	const auto isVeryCompactH = (h < 460);
 	const auto isCompactH = (h < 580);
 
 	const auto bottomPadding = isVeryCompactH ? 10 : (isCompactH ? 16 : 24);
 	const auto volumeY = h - bottomPadding - _volumeButton->height();
 
-	const auto bottomMargin = (availableW < 320) ? 12 : 24;
+	const auto bottomMargin = (controlsW < 320) ? 12 : 24;
 	const auto bottomBtnHeight = 30;
-	const auto bottomBtnWidth = (availableW < 300) ? 46 : (bottomBtnHeight * 2);
+	const auto bottomBtnWidth = (controlsW < 300) ? 46 : (bottomBtnHeight * 2);
+	const auto lyricsBtnWidth = (controlsW < 300) ? 36 : 42;
+	const auto lyricsBtnGap = 8;
 	const auto bottomBtnY = volumeY + (_volumeButton->height() - bottomBtnHeight) / 2;
 
 	_speedButton->setGeometry(bottomMargin, bottomBtnY, bottomBtnWidth, bottomBtnHeight);
-	_queueButton->setGeometry(availableW - bottomBtnWidth - bottomMargin, bottomBtnY, bottomBtnWidth, bottomBtnHeight);
+	const auto queueX = controlsW - bottomBtnWidth - bottomMargin;
+	_queueButton->setGeometry(queueX, bottomBtnY, bottomBtnWidth, bottomBtnHeight);
+	_lyricsButton->setGeometry(
+		queueX - lyricsBtnGap - lyricsBtnWidth,
+		bottomBtnY,
+		lyricsBtnWidth,
+		bottomBtnHeight);
 
-	const auto roomForVolume = (availableW - bottomBtnWidth - bottomMargin) - (bottomMargin + bottomBtnWidth);
-	if (roomForVolume < 130) {
+	const auto leftBound = bottomMargin + bottomBtnWidth + 10;
+	const auto rightBound = queueX - lyricsBtnGap - lyricsBtnWidth - 10;
+	const auto corridorW = std::max(0, rightBound - leftBound);
+	if (corridorW < 120) {
 		_volumeSlider->hide();
-		_volumeButton->moveToLeft((availableW - _volumeButton->width()) / 2, volumeY);
+		const auto pillW = 38;
+		const auto centerPillX = (controlsW - pillW) / 2;
+		const auto pillX = (centerPillX >= leftBound && centerPillX + pillW <= rightBound)
+			? centerPillX
+			: (leftBound + (corridorW - pillW) / 2);
+		_volumePillRect = QRect(pillX, bottomBtnY, pillW, bottomBtnHeight);
+		_volumeButton->moveToLeft(
+			pillX + (pillW - _volumeButton->width()) / 2,
+			bottomBtnY + (bottomBtnHeight - _volumeButton->height()) / 2);
 	} else {
 		_volumeSlider->show();
-		const auto maxSliderW = isCompactH ? 140 : 180;
-		const auto volumeSliderWidth = std::clamp(roomForVolume - _volumeButton->width() - 24, 60, maxSliderW);
-		const auto volumeTotalWidth = _volumeButton->width() + 8 + volumeSliderWidth;
-		const auto volumeLeft = (availableW - volumeTotalWidth) / 2;
-		_volumeButton->moveToLeft(volumeLeft, volumeY);
+		const auto maxPillW = isCompactH ? 180 : 220;
+		const auto pillW = std::min(corridorW, maxPillW);
+		const auto centerPillX = (controlsW - pillW) / 2;
+		const auto pillX = (centerPillX >= leftBound && centerPillX + pillW <= rightBound)
+			? centerPillX
+			: (leftBound + (corridorW - pillW) / 2);
+		_volumePillRect = QRect(pillX, bottomBtnY, pillW, bottomBtnHeight);
+		const auto innerLeft = pillX + 8;
+		const auto innerRight = pillX + pillW - 12;
+		const auto sliderX = innerLeft + _volumeButton->width() + 4;
+		const auto sliderW = std::max(24, innerRight - sliderX);
+		_volumeButton->moveToLeft(
+			innerLeft,
+			bottomBtnY + (bottomBtnHeight - _volumeButton->height()) / 2);
 		_volumeSlider->setGeometry(
-			volumeLeft + _volumeButton->width() + 8,
-			volumeY + (_volumeButton->height() - 20) / 2,
-			volumeSliderWidth,
+			sliderX,
+			bottomBtnY + (bottomBtnHeight - 20) / 2,
+			sliderW,
 			20);
 	}
 
@@ -2031,8 +2406,8 @@ void FullPlayerWidget::updateControlsGeometry() {
 
 	const auto progressGap = isVeryCompactH ? 38 : (isCompactH ? 44 : 48);
 	const auto progressY = controlsY - progressGap;
-	const auto progressWidth = std::clamp(availableW - 48, 140, 480);
-	const auto progressX = (availableW - progressWidth) / 2;
+	const auto progressWidth = std::clamp(controlsW - 48, 140, 480);
+	const auto progressX = (controlsW - progressWidth) / 2;
 	_progressSlider->setGeometry(
 		progressX,
 		progressY,
@@ -2048,16 +2423,18 @@ void FullPlayerWidget::updateControlsGeometry() {
 
 	const auto textGap = isVeryCompactH ? 38 : (isCompactH ? 46 : 56);
 	const auto textY = progressY - textGap;
-	const auto textWidth = std::max(availableW - 40, 80);
-	_trackTitle->resizeToNaturalWidth(textWidth);
-	_trackTitle->moveToLeft((availableW - _trackTitle->width()) / 2, textY);
+	const auto textWidth = std::max(controlsW - 40, 80);
+	const auto titleNaturalW = st::boxTitle.style.font->width(_songTitle) + 4;
+	const auto titleTargetW = std::max(1, std::min(textWidth, titleNaturalW));
+	_trackTitle->resizeToWidth(titleTargetW);
+	_trackTitle->moveToLeft((controlsW - _trackTitle->width()) / 2, textY);
 
 	_trackPerformer->resizeToNaturalWidth(textWidth);
-	_trackPerformer->moveToLeft((availableW - _trackPerformer->width()) / 2, textY + _trackTitle->height() + 2);
+	_trackPerformer->moveToLeft((controlsW - _trackPerformer->width()) / 2, textY + _trackTitle->height() + 2);
 
 	const auto headerBottom = topBarY + topBarHeight + 8;
 	const auto coverAvailableHeight = textY - headerBottom - 12;
-	const auto coverAvailableWidth = availableW - 48;
+	const auto coverAvailableWidth = controlsW - 48;
 	const auto maxCoverBound = isVeryCompactH ? 140 : (isCompactH ? 220 : 320);
 	const auto maxCover = std::min({ coverAvailableWidth, coverAvailableHeight, maxCoverBound });
 
@@ -2065,9 +2442,24 @@ void FullPlayerWidget::updateControlsGeometry() {
 		_coverRect = QRect();
 	} else {
 		const auto coverSize = maxCover;
-		const auto coverX = (availableW - coverSize) / 2;
+		const auto coverX = (controlsW - coverSize) / 2;
 		const auto coverY = headerBottom + (coverAvailableHeight - coverSize) / 2;
 		_coverRect = QRect(coverX, coverY, coverSize, coverSize);
+	}
+
+	if (_lyricsWidget) {
+		const auto lyricsP = _a_lyrics.value(_lyricsShown ? 1. : 0.);
+		if (isSplitLyrics) {
+			const auto slideX = static_cast<int>(std::round(anim::interpolate(28, 0, lyricsP)));
+			const auto lyricsTop = headerBottom + 12;
+			const auto lyricsW = std::max(0, availableW - controlsW - 20);
+			const auto lyricsH = std::max(0, h - lyricsTop - bottomPadding);
+			_lyricsWidget->setGeometry(controlsW + slideX, lyricsTop, lyricsW, lyricsH);
+		} else {
+			const auto slideY = static_cast<int>(std::round(anim::interpolate(18, 0, lyricsP)));
+			const auto lyricsH = std::max(0, textY - headerBottom - 10);
+			_lyricsWidget->setGeometry(0, headerBottom + slideY, availableW, lyricsH);
+		}
 	}
 }
 
@@ -2078,11 +2470,7 @@ void FullPlayerWidget::updatePlayPauseGeometry() {
 		return;
 	}
 
-	const auto isNarrow = (w < 700);
-	const auto isQueueShown = (_queuePanel && !_queuePanel->isHidden());
-	const auto queueFullscreen = isQueueShown && isNarrow;
-	const auto queueW = (isQueueShown && !queueFullscreen) ? _queuePanel->currentWidth() : 0;
-	const auto availableW = w - queueW;
+	const auto availableW = controlsAreaWidth();
 
 	const auto isVeryCompactH = (h < 460);
 	const auto isCompactH = (h < 580);
@@ -2150,34 +2538,134 @@ void FullPlayerWidget::updatePlayPauseGeometry() {
 void FullPlayerWidget::paintEvent(QPaintEvent *e) {
 	Painter p(this);
 
+	const auto w = width();
+	const auto isNarrow = (w < 700);
+	const auto isQueueShown = (_queuePanel && !_queuePanel->isHidden());
+	const auto queueFullscreen = isQueueShown && isNarrow;
+	const auto queueW = (isQueueShown && !queueFullscreen) ? _queuePanel->currentWidth() : 0;
+	const auto availableW = w - queueW;
+	const auto isSplitLyrics = (availableW >= 720);
+
 	const auto useCoverTheme = RabbitSettings::playerCoverColorsFullscreen() && _coverTheme.valid;
 	if (useCoverTheme) {
-		QLinearGradient grad(0, 0, 0, height());
-		grad.setColorAt(0.0, _coverTheme.backgroundTop);
-		grad.setColorAt(1.0, _coverTheme.backgroundBottom);
+		const auto c1 = _coverTheme.bgColor1.isValid() ? _coverTheme.bgColor1 : _coverTheme.backgroundTop;
+		const auto c2 = _coverTheme.bgColor2.isValid() ? _coverTheme.bgColor2 : _coverTheme.backgroundBottom;
+		const auto c3 = _coverTheme.bgColor3.isValid() ? _coverTheme.bgColor3 : _coverTheme.backgroundBottom;
+		QLinearGradient grad(0, 0, availableW, height());
+		grad.setColorAt(0.0, c1);
+		grad.setColorAt(0.52, c2);
+		grad.setColorAt(1.0, c3);
 		p.fillRect(rect(), grad);
 	} else {
 		p.fillRect(rect(), st::windowBg);
 	}
 	p.fillRect(0, 0, st::lineWidth, height(), st::shadowFg);
 
-	if (_coverRect.isValid() && _coverRect.width() > 0) {
-		const auto shadowRect = _coverRect.translated(0, 6);
+	const auto thumbOriginal = (_currentMedia && _currentMedia->thumbnail())
+		? _currentMedia->thumbnail()->original()
+		: QImage();
+	const auto &coverSource = !_embeddedCover.isNull()
+		? _embeddedCover
+		: thumbOriginal;
+
+	if (useCoverTheme && RabbitSettings::playerBeatBackground()) {
+		p.save();
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setClipRect(QRect(0, 0, availableW, height()));
+
+		const auto c1 = _coverTheme.bgColor1.isValid() ? _coverTheme.bgColor1 : _coverTheme.backgroundTop;
+		const auto c2 = _coverTheme.bgColor2.isValid() ? _coverTheme.bgColor2 : _coverTheme.backgroundBottom;
+		const auto accent1 = _coverTheme.accent.isValid() ? _coverTheme.accent : st::activeButtonBg->c;
+		const auto accent2 = _coverTheme.accentSecondary.isValid() ? _coverTheme.accentSecondary : accent1;
+
+		// Ultra-soft, huge radial mesh blobs with multi-stop falloff so no circle edges are ever visible.
+		const auto drawMeshBlob = [&](QPointF center, float64 radius, QColor col, float64 alpha) {
+			if (alpha <= 0.004 || radius <= 1.0) {
+				return;
+			}
+			QRadialGradient grad(center, radius);
+			auto s0 = col; s0.setAlphaF(std::clamp(alpha, 0.0, 0.55));
+			auto s1 = col; s1.setAlphaF(std::clamp(alpha * 0.62, 0.0, 0.40));
+			auto s2 = col; s2.setAlphaF(std::clamp(alpha * 0.24, 0.0, 0.20));
+			auto s3 = col; s3.setAlphaF(std::clamp(alpha * 0.05, 0.0, 0.08));
+			auto s4 = col; s4.setAlphaF(0.0);
+			grad.setColorAt(0.0, s0);
+			grad.setColorAt(0.28, s1);
+			grad.setColorAt(0.55, s2);
+			grad.setColorAt(0.80, s3);
+			grad.setColorAt(1.0, s4);
+			p.setPen(Qt::NoPen);
+			p.setBrush(grad);
+			p.drawEllipse(center, radius, radius);
+		};
+
+		const auto minDim = float64(std::max(1, std::min(availableW, height())));
+		const auto maxDim = float64(std::max(availableW, height()));
+		const auto orb1Center = QPointF(
+			availableW * 0.35 + std::cos(_beatPhase * 0.75) * availableW * 0.18,
+			height() * 0.36 + std::sin(_beatPhase * 0.55) * height() * 0.14);
+		drawMeshBlob(
+			orb1Center,
+			maxDim * (0.68 + 0.18 * _beatPulse),
+			anim::color(c1, accent1, 0.45),
+			0.18 + 0.24 * _beatPulse);
+
+		const auto orb2Center = QPointF(
+			availableW * 0.68 - std::sin(_beatPhase * 0.65) * availableW * 0.18,
+			height() * 0.62 - std::cos(_beatPhase * 0.85) * height() * 0.14);
+		drawMeshBlob(
+			orb2Center,
+			maxDim * (0.64 + 0.16 * _beatEnergy + 0.08 * _beatPulse),
+			anim::color(c2, accent2, 0.40),
+			0.16 + 0.18 * _beatEnergy);
+
+		if (_coverRect.isValid()) {
+			drawMeshBlob(
+				QPointF(_coverRect.center()),
+				minDim * (0.70 + 0.20 * _beatPulse),
+				accent1,
+				0.10 + 0.20 * _beatPulse);
+		}
+		p.restore();
+	}
+
+	if (!_volumePillRect.isEmpty()) {
+		p.save();
+		p.setRenderHint(QPainter::Antialiasing);
 		p.setPen(Qt::NoPen);
-		p.setBrush(QColor(0, 0, 0, 30));
-		p.drawRoundedRect(shadowRect, 18, 18);
+		p.setBrush(useCoverTheme ? _coverTheme.buttonBg : st::windowBgOver->c);
+		const auto r = _volumePillRect.height() / 2.0;
+		p.drawRoundedRect(_volumePillRect, r, r);
+		p.restore();
+	}
+
+	const auto lyricsP = _a_lyrics.value(_lyricsShown ? 1. : 0.);
+	const auto coverOpacity = isSplitLyrics ? 1.0 : (1.0 - lyricsP);
+	const auto playP = _a_coverScale.value(_playing ? 1. : 0.);
+	const auto beatCoverScale = (useCoverTheme && RabbitSettings::playerBeatBackground())
+		? (1.0 + 0.032 * _beatPulse)
+		: 1.0;
+	const auto playScale = (0.90 + 0.10 * playP) * beatCoverScale;
+	const auto lyricsScale = isSplitLyrics ? 1.0 : (1.0 - 0.08 * lyricsP);
+	const auto totalScale = playScale * lyricsScale;
+
+	if (_coverRect.isValid() && _coverRect.width() > 0 && coverOpacity > 0.001) {
+		p.save();
+		if (coverOpacity < 0.999) {
+			p.setOpacity(coverOpacity);
+		}
+		if (std::abs(totalScale - 1.0) > 0.001) {
+			const auto center = _coverRect.center();
+			p.translate(center);
+			p.scale(totalScale, totalScale);
+			p.translate(-center);
+		}
 
 		QPainterPath clip;
 		clip.addRoundedRect(_coverRect, 18, 18);
 		p.setClipPath(clip);
 
 		auto drewThumbnail = false;
-		const auto thumbOriginal = (_currentMedia && _currentMedia->thumbnail())
-			? _currentMedia->thumbnail()->original()
-			: QImage();
-		const auto &coverSource = !_embeddedCover.isNull()
-			? _embeddedCover
-			: thumbOriginal;
 		if (!coverSource.isNull()) {
 			const auto dpr = style::DevicePixelRatio();
 			const auto key = coverSource.cacheKey();
@@ -2212,14 +2700,14 @@ void FullPlayerWidget::paintEvent(QPaintEvent *e) {
 			grad.setColorAt(1.0, anim::color(st::activeButtonBg->c, st::windowBg->c, 0.4));
 			p.fillRect(_coverRect, grad);
 
-			PaintDefaultCoverIcon(
+			st::playerEmptyCoverFull.paintInCenter(
 				p,
 				_coverRect,
-				QColor(255, 255, 255, 220),
-				0.44);
+				QColor(255, 255, 255, 220));
 		}
 
 		p.setClipping(false);
+		p.restore();
 	}
 }
 

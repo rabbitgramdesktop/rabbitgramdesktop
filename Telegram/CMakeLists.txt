@@ -2063,6 +2063,10 @@ PRIVATE
     rabbit/ui/player/cover_theme.h
     rabbit/ui/player/full_player_widget.cpp
     rabbit/ui/player/full_player_widget.h
+    rabbit/ui/player/lyrics_provider.cpp
+    rabbit/ui/player/lyrics_provider.h
+    rabbit/ui/player/lyrics_widget.cpp
+    rabbit/ui/player/lyrics_widget.h
     rabbit/ui/player/player_settings_box.cpp
     rabbit/ui/player/player_settings_box.h
     rabbit/ui/rabbit_assets.cpp

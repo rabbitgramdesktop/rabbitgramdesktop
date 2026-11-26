@@ -123,6 +123,20 @@ void ShowPlayerSettingsBox(Window::SessionController *controller) {
 			menu->popup(button->mapToGlobal(QPoint(button->width(), button->height())));
 		});
 
+		const auto beatButton = Settings::AddButtonWithIcon(
+			layout,
+			rpl::single(u"Фон в такт музыке"_q),
+			st::settingsButton,
+			{ &st::menuIconBoosts });
+		beatButton->toggleOn(
+			rpl::single(RabbitSettings::playerBeatBackground())
+		)->toggledValue(
+		) | rpl::on_next([](bool toggled) {
+			if (RabbitSettings::playerBeatBackground() != toggled) {
+				RabbitSettings::setPlayerBeatBackground(toggled);
+			}
+		}, beatButton->lifetime());
+
 		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 	}));
 }

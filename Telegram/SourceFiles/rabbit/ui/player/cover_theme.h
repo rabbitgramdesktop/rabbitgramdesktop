@@ -18,6 +18,9 @@ namespace Rabbit::Player {
 struct CoverTheme {
 	QColor backgroundTop;
 	QColor backgroundBottom;
+	QColor bgColor1;
+	QColor bgColor2;
+	QColor bgColor3;
 	QColor text;
 	QColor textSecondary;
 	QColor accent;
@@ -54,15 +57,18 @@ void ExtractEmbeddedCover(
 	not_null<DocumentData*> document,
 	Fn<void(QImage)> callback);
 
-void PaintDefaultCoverIcon(
-	QPainter &p,
-	const QRect &rect,
-	const QColor &color,
-	float64 scale = 0.46);
-
 [[nodiscard]] QImage PrepareCoverImage(
 	const QImage &source,
 	QSize targetSize,
 	int dpr);
+
+struct AudioReactiveLevels {
+	float bass = 0.0f;
+	float energy = 0.0f;
+	crl::time timestamp = 0;
+};
+
+void UpdateAudioReactiveLevels(float bass, float energy);
+[[nodiscard]] AudioReactiveLevels GetAudioReactiveLevels();
 
 } // namespace Rabbit::Player

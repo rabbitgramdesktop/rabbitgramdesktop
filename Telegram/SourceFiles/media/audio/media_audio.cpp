@@ -19,6 +19,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "media/audio/media_child_ffmpeg_loader.h"
 #include "media/streaming/media_streaming_utility.h"
 #include "media/media_common.h"
+#include "rabbit/ui/player/cover_theme.h"
 #include "ui/chat/attach/attach_prepare.h"
 #include "webrtc/webrtc_environment.h"
 
@@ -1229,6 +1230,50 @@ int32 Fader::updateOnePlayback(Mixer::Track *track, bool &hasPlaying, bool &hasF
 		&& (track->state.state != State::Stopping);
 	const auto withSpeedPosition = track->withSpeed.bufferedPosition
 		+ positionInBuffered;
+
+	if (track->state.id.type() == AudioMsgId::Type::Song) {
+		if (alState == AL_PLAYING && !stoppedAtEnd && (track->format == AL_FORMAT_STEREO16 || track->format == AL_FORMAT_MONO16)) {
+			const int channels = (track->format == AL_FORMAT_STEREO16) ? 2 : 1;
+			const auto sampleBytePos = int64(positionInBuffered) * int64(sizeof(int16)) * channels;
+			int64 accBytes = 0;
+			float bassSum = 0.0f;
+			float rmsSum = 0.0f;
+			int sampleCount = 0;
+			float lp = 0.0f;
+			for (int b = 0; b != int(std::size(track->withSpeed.buffered)); ++b) {
+				const auto &buf = track->withSpeed.buffered[b];
+				if (buf.isEmpty()) {
+					break;
+				}
+				const auto bufSize = int64(buf.size());
+				if (sampleBytePos >= accBytes && sampleBytePos < accBytes + bufSize) {
+					const auto offsetBytes = sampleBytePos - accBytes;
+					const auto *raw = reinterpret_cast<const int16*>(buf.constData() + offsetBytes);
+					const auto availFrames = int((bufSize - offsetBytes) / (sizeof(int16) * channels));
+					const auto framesToRead = std::min(availFrames, 512);
+					for (int f = 0; f < framesToRead; ++f) {
+						float s = raw[f * channels] / 32768.0f;
+						if (channels == 2) {
+							s = 0.5f * (s + raw[f * channels + 1] / 32768.0f);
+						}
+						lp += 0.055f * (s - lp);
+						bassSum += lp * lp;
+						rmsSum += s * s;
+						++sampleCount;
+					}
+					break;
+				}
+				accBytes += bufSize;
+			}
+			if (sampleCount > 0) {
+				const auto bass = std::sqrt(bassSum / float(sampleCount)) * 2.6f;
+				const auto energy = std::sqrt(rmsSum / float(sampleCount)) * 2.2f;
+				Rabbit::Player::UpdateAudioReactiveLevels(bass, energy);
+			}
+		} else {
+			Rabbit::Player::UpdateAudioReactiveLevels(0.0f, 0.0f);
+		}
+	}
 
 	auto playing = (track->state.state == State::Playing);
 	auto fading = IsFading(track->state.state);

@@ -598,6 +598,12 @@ const std::map<QString, Definition, std::greater<QString>> DefinitionMap{
 		}
 	},
 	{
+		u"player_beat_background"_q, {
+			.type = BoolSetting,
+			.defaultValue = true,
+		}
+	},
+	{
 		u"quick_swipe_channels"_q, {
 			.type = BoolSetting,
 			.defaultValue = true,

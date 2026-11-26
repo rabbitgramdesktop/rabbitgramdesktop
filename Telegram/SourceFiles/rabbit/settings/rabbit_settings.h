@@ -214,6 +214,7 @@ inline bool replyEmoji() { return JsonSettings::GetBool(u"reply_emoji"_q); }
 inline bool replyBg() { return JsonSettings::GetBool(u"reply_bg"_q); }
 inline bool playerCoverColorsFullscreen() { return JsonSettings::GetBool(u"player_cover_colors_fullscreen"_q); }
 inline bool playerCoverColorsMini() { return JsonSettings::GetBool(u"player_cover_colors_mini"_q); }
+inline bool playerBeatBackground() { return JsonSettings::GetBool(u"player_beat_background"_q); }
 
 inline void setMathAutocomplete(bool value) { JsonSettings::Set(u"math_autocomplete"_q, value); }
 inline void setStreamerMode(bool value) { JsonSettings::Set(u"streamer_mode"_q, value); }
@@ -223,6 +224,7 @@ inline void setShowPeerIdDc(bool value) { JsonSettings::Set(u"show_peer_id_dc"_q
 inline void setConnectionBarLost(bool value) { JsonSettings::Set(u"connection_bar_lost"_q, value); }
 inline void setConnectionBarProxy(bool value) { JsonSettings::Set(u"connection_bar_proxy"_q, value); }
 inline void setAppIcon(const QString &value) { JsonSettings::Set(u"app_icon"_q, value); }
+inline void setPlayerBeatBackground(bool value) { JsonSettings::Set(u"player_beat_background"_q, value); }
 inline void setUserpicRoundness(int value) { JsonSettings::Set(u"userpic_roundness"_q, value); }
 inline void setGeneralRoundness(bool value) { JsonSettings::Set(u"general_roundness"_q, value); }
 inline void setSidebarMyProfile(bool value) { JsonSettings::Set(u"sidebar_my_profile"_q, value); }

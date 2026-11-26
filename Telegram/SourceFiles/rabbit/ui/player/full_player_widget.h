@@ -13,9 +13,11 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "data/data_audio_msg_id.h"
 #include "ui/effects/animations.h"
 #include "rabbit/ui/player/cover_theme.h"
+#include <rpl/variable.h>
 
 namespace Ui {
 class FlatLabel;
+class MarqueeLabel;
 class LabelSimple;
 class IconButton;
 class PopupMenu;
@@ -39,7 +41,10 @@ class TopPillButton;
 class CircleIconButton;
 class PlayPauseButton;
 class SpeedPillButton;
+class VolumeIconButton;
 class QueuePillButton;
+class LyricsPillButton;
+class LyricsWidget;
 class ExpressiveSlider;
 class QueuePanel;
 
@@ -72,6 +77,8 @@ public:
 protected:
 	void paintEvent(QPaintEvent *e) override;
 	void resizeEvent(QResizeEvent *e) override;
+	void showEvent(QShowEvent *e) override;
+	void hideEvent(QHideEvent *e) override;
 	void keyPressEvent(QKeyEvent *e) override;
 	void mousePressEvent(QMouseEvent *e) override;
 	void wheelEvent(QWheelEvent *e) override;
@@ -94,8 +101,17 @@ private:
 	void updateCoverTheme();
 	void applyCoverTheme(const CoverTheme &theme);
 	void transitionToTheme(const CoverTheme &targetTheme, bool animated = true);
+	void ensureBeatTicker();
+	bool stepBeatAnimation(crl::time now);
 	void showMoreMenu();
 	void toggleQueue();
+	void toggleLyrics();
+	void updateLyricsForCurrentTrack(
+		const QString &title,
+		const QString &performer,
+		const QString &album,
+		bool forceRefresh = false);
+	[[nodiscard]] int controlsAreaWidth() const;
 
 	const not_null<Window::SessionController*> _controller;
 
@@ -104,7 +120,8 @@ private:
 	object_ptr<Ui::FlatLabel> _headerTitle;
 	object_ptr<Ui::FlatLabel> _headerSubtitle;
 
-	object_ptr<Ui::FlatLabel> _trackTitle;
+	rpl::variable<QString> _trackTitleText;
+	object_ptr<Ui::MarqueeLabel> _trackTitle;
 	object_ptr<Ui::FlatLabel> _trackPerformer;
 
 	object_ptr<ExpressiveSlider> _progressSlider;
@@ -118,10 +135,12 @@ private:
 	object_ptr<Ui::IconButton> _repeatButton;
 
 	object_ptr<SpeedPillButton> _speedButton;
-	object_ptr<Ui::IconButton> _volumeButton;
+	object_ptr<VolumeIconButton> _volumeButton;
 	object_ptr<ExpressiveSlider> _volumeSlider;
+	object_ptr<LyricsPillButton> _lyricsButton;
 	object_ptr<QueuePillButton> _queueButton;
 
+	object_ptr<LyricsWidget> _lyricsWidget;
 	object_ptr<QueuePanel> _queuePanel;
 
 	std::shared_ptr<Data::DocumentMedia> _currentMedia;
@@ -131,6 +150,7 @@ private:
 	Fn<void(not_null<const HistoryItem*>)> _goToItemCallback;
 
 	QRect _coverRect;
+	QRect _volumePillRect;
 	QRect _baseGeometry;
 	crl::time _seekPositionMs = -1;
 	crl::time _lastDurationMs = 0;
@@ -139,11 +159,23 @@ private:
 	bool _hasCover = false;
 	bool _extractingCover = false;
 	int _coverExtractionSeq = 0;
+	int _lyricsRequestSeq = 0;
+	bool _lyricsShown = false;
+	QString _lyricsLoadedKey;
+	Ui::Animations::Simple _a_lyrics;
+	Ui::Animations::Simple _a_coverScale;
+	Ui::Animations::Basic _a_beatTicker;
 	QImage _embeddedCover;
 	mutable QImage _scaledCover;
 	mutable QSize _scaledCoverSize;
 	mutable int _scaledCoverDpr = 0;
 	mutable qint64 _scaledCoverCacheKey = 0;
+	float64 _beatSmoothBass = 0.0;
+	float64 _beatAvgBass = 0.0;
+	float64 _beatPulse = 0.0;
+	float64 _beatEnergy = 0.0;
+	float64 _beatPhase = 0.0;
+	crl::time _beatLastTickMs = 0;
 
 	CoverTheme _coverTheme;
 	CoverTheme _prevCoverTheme;

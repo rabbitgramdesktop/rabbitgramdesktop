@@ -19,9 +19,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "styles/style_basic.h"
 #include <rpl/variable.h>
 #include <QtCore/QFileInfo>
-#include <QtGui/QPainter>
-#include <QtSvg/QSvgRenderer>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 namespace Rabbit::Player {
@@ -119,55 +118,112 @@ CoverTheme GenerateCoverTheme(const QImage &image, bool isDark) {
 	const auto h = baseColor.hslHue();
 	const auto s = baseColor.hslSaturation();
 
+	// Pick up to 2 secondary hues from other buckets for a rich 3-color non-accent background.
+	int h2 = -1;
+	int h3 = -1;
+	float64 w2 = 0;
+	float64 w3 = 0;
+	for (int i = 0; i < kHueBuckets; ++i) {
+		if (i == bestBucket || buckets[i].weight <= 0) {
+			continue;
+		}
+		const auto &b = buckets[i];
+		const auto c = QColor::fromRgbF(
+			std::clamp(b.totalR / b.weight, 0.0, 1.0),
+			std::clamp(b.totalG / b.weight, 0.0, 1.0),
+			std::clamp(b.totalB / b.weight, 0.0, 1.0));
+		const auto ch = c.hslHue();
+		if (b.weight > w2) {
+			w3 = w2;
+			h3 = h2;
+			w2 = b.weight;
+			h2 = ch;
+		} else if (b.weight > w3) {
+			w3 = b.weight;
+			h3 = ch;
+		}
+	}
+	const auto baseHue = (h >= 0) ? h : 220;
+	const auto hue2 = (h2 >= 0) ? h2 : ((baseHue + 32) % 360);
+	const auto hue3 = (h3 >= 0) ? h3 : ((baseHue + 330) % 360);
+
 	CoverTheme theme;
 	theme.valid = true;
 
 	if (isDark) {
 		theme.backgroundTop = QColor::fromHsl(
-			h >= 0 ? h : 220,
-			std::clamp(static_cast<int>(s * 0.45), 20, 120),
+			baseHue,
+			std::clamp(static_cast<int>(s * 0.45), 22, 110),
 			24);
 		theme.backgroundBottom = QColor::fromHsl(
-			h >= 0 ? h : 220,
-			std::clamp(static_cast<int>(s * 0.35), 15, 90),
-			13);
+			baseHue,
+			std::clamp(static_cast<int>(s * 0.35), 16, 85),
+			14);
+		theme.bgColor1 = QColor::fromHsl(
+			baseHue,
+			std::clamp(static_cast<int>(s * 0.55), 30, 120),
+			32);
+		theme.bgColor2 = QColor::fromHsl(
+			hue2,
+			std::clamp(static_cast<int>(s * 0.50), 26, 110),
+			28);
+		theme.bgColor3 = QColor::fromHsl(
+			hue3,
+			std::clamp(static_cast<int>(s * 0.48), 24, 105),
+			24);
 		theme.accent = QColor::fromHsl(
-			h >= 0 ? h : 220,
+			baseHue,
 			std::clamp(static_cast<int>(s * 1.2), 160, 255),
-			155);
+			140);
 		theme.accentSecondary = QColor::fromHsl(
-			h >= 0 ? h : 220,
-			std::clamp(static_cast<int>(s * 0.9), 120, 220),
-			180);
+			hue2,
+			std::clamp(static_cast<int>(s * 0.9), 110, 210),
+			165);
 		theme.text = QColor(255, 255, 255);
 		theme.textSecondary = QColor(255, 255, 255, 185);
-		theme.buttonBg = QColor(255, 255, 255, 36);
-		theme.buttonBgOver = QColor(255, 255, 255, 60);
-		theme.outline = QColor(255, 255, 255, 80);
-		theme.playPauseFg = QColor(255, 255, 255);
+		theme.buttonBg = anim::color(QColor(255, 255, 255, 30), theme.bgColor1, 0.16);
+		theme.buttonBgOver = anim::color(QColor(255, 255, 255, 52), theme.bgColor1, 0.16);
+		theme.outline = QColor(255, 255, 255, 75);
+		theme.playPauseFg = ((0.299 * theme.accent.red() + 0.587 * theme.accent.green() + 0.114 * theme.accent.blue()) > 142.0)
+			? QColor(20, 20, 25)
+			: QColor(255, 255, 255);
 	} else {
 		theme.backgroundTop = QColor::fromHsl(
-			h >= 0 ? h : 220,
+			baseHue,
 			std::clamp(static_cast<int>(s * 0.40), 20, 100),
-			238);
+			236);
 		theme.backgroundBottom = QColor::fromHsl(
-			h >= 0 ? h : 220,
+			baseHue,
 			std::clamp(static_cast<int>(s * 0.30), 15, 80),
-			248);
+			246);
+		theme.bgColor1 = QColor::fromHsl(
+			baseHue,
+			std::clamp(static_cast<int>(s * 0.48), 28, 120),
+			224);
+		theme.bgColor2 = QColor::fromHsl(
+			hue2,
+			std::clamp(static_cast<int>(s * 0.42), 24, 110),
+			228);
+		theme.bgColor3 = QColor::fromHsl(
+			hue3,
+			std::clamp(static_cast<int>(s * 0.40), 22, 105),
+			232);
 		theme.accent = QColor::fromHsl(
-			h >= 0 ? h : 220,
+			baseHue,
 			std::clamp(static_cast<int>(s * 1.1), 160, 255),
 			110);
 		theme.accentSecondary = QColor::fromHsl(
-			h >= 0 ? h : 220,
-			std::clamp(static_cast<int>(s * 0.9), 120, 220),
-			85);
+			hue2,
+			std::clamp(static_cast<int>(s * 0.9), 110, 210),
+			95);
 		theme.text = QColor(20, 20, 25);
 		theme.textSecondary = QColor(20, 20, 25, 175);
-		theme.buttonBg = QColor(0, 0, 0, 18);
-		theme.buttonBgOver = QColor(0, 0, 0, 36);
+		theme.buttonBg = anim::color(QColor(0, 0, 0, 18), theme.bgColor1, 0.12);
+		theme.buttonBgOver = anim::color(QColor(0, 0, 0, 34), theme.bgColor1, 0.12);
 		theme.outline = QColor(0, 0, 0, 60);
-		theme.playPauseFg = (theme.accent.lightness() < 140) ? QColor(255, 255, 255) : QColor(20, 20, 25);
+		theme.playPauseFg = ((0.299 * theme.accent.red() + 0.587 * theme.accent.green() + 0.114 * theme.accent.blue()) > 142.0)
+			? QColor(20, 20, 25)
+			: QColor(255, 255, 255);
 	}
 
 	return theme;
@@ -178,6 +234,9 @@ CoverTheme DefaultCoverTheme() {
 	theme.valid = true;
 	theme.backgroundTop = st::windowBg->c;
 	theme.backgroundBottom = st::windowBg->c;
+	theme.bgColor1 = st::windowBg->c;
+	theme.bgColor2 = st::windowBg->c;
+	theme.bgColor3 = st::windowBg->c;
 	theme.text = st::windowFg->c;
 	theme.textSecondary = st::windowSubTextFg->c;
 	theme.accent = st::activeButtonBg->c;
@@ -204,6 +263,18 @@ CoverTheme InterpolateTheme(const CoverTheme &from, const CoverTheme &to, float6
 	return CoverTheme{
 		.backgroundTop = anim::color(realFrom.backgroundTop, realTo.backgroundTop, p),
 		.backgroundBottom = anim::color(realFrom.backgroundBottom, realTo.backgroundBottom, p),
+		.bgColor1 = anim::color(
+			realFrom.bgColor1.isValid() ? realFrom.bgColor1 : realFrom.backgroundTop,
+			realTo.bgColor1.isValid() ? realTo.bgColor1 : realTo.backgroundTop,
+			p),
+		.bgColor2 = anim::color(
+			realFrom.bgColor2.isValid() ? realFrom.bgColor2 : realFrom.backgroundBottom,
+			realTo.bgColor2.isValid() ? realTo.bgColor2 : realTo.backgroundBottom,
+			p),
+		.bgColor3 = anim::color(
+			realFrom.bgColor3.isValid() ? realFrom.bgColor3 : realFrom.backgroundBottom,
+			realTo.bgColor3.isValid() ? realTo.bgColor3 : realTo.backgroundBottom,
+			p),
 		.text = anim::color(realFrom.text, realTo.text, p),
 		.textSecondary = anim::color(realFrom.textSecondary, realTo.textSecondary, p),
 		.accent = anim::color(realFrom.accent, realTo.accent, p),
@@ -320,52 +391,6 @@ void ExtractEmbeddedCover(
 	});
 }
 
-void PaintDefaultCoverIcon(
-		QPainter &p,
-		const QRect &rect,
-		const QColor &color,
-		float64 scale) {
-	if (rect.isEmpty() || !color.isValid() || color.alpha() == 0) {
-		return;
-	}
-	const auto fill = QStringLiteral("rgba(%1,%2,%3,%4)")
-		.arg(color.red())
-		.arg(color.green())
-		.arg(color.blue())
-		.arg(QString::number(color.alphaF(), 'f', 3));
-	const auto svg = QStringLiteral(
-		"<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">"
-		"<path d=\"M10.0909 11.9629L19.3636 8.63087V14.1707C18.8126 13.8538 18.1574 13.67 17.4545 13.67"
-		"C15.4964 13.67 13.9091 15.096 13.9091 16.855C13.9091 18.614 15.4964 20.04 17.4545 20.04"
-		"C19.4126 20.04 21 18.614 21 16.855C21 16.855 21 16.8551 21 16.855L21 7.49236"
-		"C21 6.37238 21 5.4331 20.9123 4.68472C20.8999 4.57895 20.8852 4.4738 20.869 4.37569"
-		"C20.7845 3.86441 20.6352 3.38745 20.347 2.98917C20.2028 2.79002 20.024 2.61055 19.8012 2.45628"
-		"C19.7594 2.42736 19.716 2.39932 19.6711 2.3722L19.6621 2.36679"
-		"C18.8906 1.90553 18.0233 1.93852 17.1298 2.14305C16.2657 2.34086 15.1944 2.74368 13.8808 3.23763"
-		"L11.5963 4.09656C10.9806 4.32806 10.4589 4.52419 10.0494 4.72734"
-		"C9.61376 4.94348 9.23849 5.1984 8.95707 5.57828C8.67564 5.95817 8.55876 6.36756 8.50501 6.81203"
-		"C8.4545 7.22978 8.45452 7.7378 8.45455 8.33743V16.1307C7.90347 15.8138 7.24835 15.63 6.54545 15.63"
-		"C4.58735 15.63 3 17.056 3 18.815C3 20.574 4.58735 22 6.54545 22"
-		"C8.50355 22 10.0909 20.574 10.0909 18.815C10.0909 18.815 10.0909 18.8151 10.0909 18.815"
-		"L10.0909 11.9629Z\" fill=\"%1\"/>"
-		"</svg>").arg(fill);
-
-	QSvgRenderer renderer(svg.toUtf8());
-	if (!renderer.isValid()) {
-		return;
-	}
-	const auto side = std::max(12.0, std::min(rect.width(), rect.height()) * scale);
-	const auto target = QRectF(
-		rect.center().x() - side / 2.0 + 0.5,
-		rect.center().y() - side / 2.0 + 0.5,
-		side,
-		side);
-	p.save();
-	p.setRenderHint(QPainter::Antialiasing);
-	renderer.render(&p, target);
-	p.restore();
-}
-
 QImage PrepareCoverImage(
 		const QImage &source,
 		QSize targetSize,
@@ -389,6 +414,28 @@ QImage PrepareCoverImage(
 	}
 	scaled.setDevicePixelRatio(factor);
 	return scaled;
+}
+
+namespace {
+
+std::atomic<float> GlobalAudioBass{ 0.0f };
+std::atomic<float> GlobalAudioEnergy{ 0.0f };
+std::atomic<int64> GlobalAudioTimestamp{ 0 };
+
+} // namespace
+
+void UpdateAudioReactiveLevels(float bass, float energy) {
+	GlobalAudioBass.store(std::clamp(bass, 0.0f, 1.0f), std::memory_order_relaxed);
+	GlobalAudioEnergy.store(std::clamp(energy, 0.0f, 1.0f), std::memory_order_relaxed);
+	GlobalAudioTimestamp.store(crl::now(), std::memory_order_relaxed);
+}
+
+AudioReactiveLevels GetAudioReactiveLevels() {
+	return {
+		.bass = GlobalAudioBass.load(std::memory_order_relaxed),
+		.energy = GlobalAudioEnergy.load(std::memory_order_relaxed),
+		.timestamp = GlobalAudioTimestamp.load(std::memory_order_relaxed),
+	};
 }
 
 } // namespace Rabbit::Player
