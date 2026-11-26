@@ -52,3 +52,10 @@ quickActionBoxStroke: historyPeerArchiveUserpicBg;
 
 rabbitMenuIconBack: icon {{ "box_button_back", menuIconColor, point(4px, 4px) }};
 
+playerEmptyCoverCard: icon {{ "player/empty_cover-30x30", windowSubTextFg }};
+playerEmptyCoverFull: icon {{ "player/empty_cover-128x128", windowFg }};
+playerLyricsIcon: icon {{ "player/player_lyrics-18x18", windowFg }};
+playerQueueIcon: icon {{ "player/player_queue-18x18", windowFg }};
+playerVolumeOnIcon: icon {{ "player/player_volume_on-18x18", windowFg }};
+playerVolumeOffIcon: icon {{ "player/player_volume_off-18x18", windowFg }};
+

@@ -123,6 +123,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "styles/style_info_profile_actions.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
+#include "styles/style_rabbit_assets.h"
 #include "styles/style_settings.h" // settingsButtonRightSkip.
 #include "styles/style_window.h" // mainMenuToggleFourStrokes.
 
@@ -2279,11 +2280,7 @@ void ProfileMusicCard::paintCover(Painter &p, const QRect &rect) {
 	} else {
 		const auto colors = themeColors();
 		p.fillRect(rect, anim::color(colors.bg, colors.text, 0.08));
-		Rabbit::Player::PaintDefaultCoverIcon(
-			p,
-			rect,
-			colors.textSecondary,
-			0.50);
+		st::playerEmptyCoverCard.paintInCenter(p, rect, colors.textSecondary);
 	}
 
 	p.restore();
