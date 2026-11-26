@@ -27,6 +27,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "history/history_item.h"
 #include "main/main_session.h"
 #include "lang/lang_keys.h"
+#include "rabbit/lang/rabbit_lang.h"
 #include "info/saved/info_saved_music_widget.h"
 #include "info/info_memento.h"
 #include "info/info_controller.h"
@@ -877,9 +878,11 @@ public:
 	, Info::AbstractController(controller)
 	, _controller(controller)
 	, _scroll(base::make_unique_q<Ui::ScrollArea>(this, st::mediaPlayerScroll))
-	, _closeButton(this, st::boxTitleClose)
+	, _closeButton(this, &st::boxTitleClose.icon)
 	, _resizeArea(this)
 	, _listBg(st::windowBg->c) {
+
+		_closeButton->resize(32, 32);
 
 		_resizeArea->setGeometry(0, 0, 8, height());
 		_resizeArea->addMoveLeftCallback([=](int globalLeft) {
@@ -900,9 +903,10 @@ public:
 		});
 
 		_closeButton->setClickedCallback([=] {
-			hide();
 			if (_closeCallback) {
 				_closeCallback();
+			} else {
+				hide();
 			}
 		});
 
@@ -927,18 +931,25 @@ public:
 		return _isFullscreen;
 	}
 
+	[[nodiscard]] QColor panelBackground() const {
+		if (!_coverTheme.valid) {
+			return st::windowBg->c;
+		}
+		const auto base = _coverTheme.bgColor2.isValid()
+			? _coverTheme.bgColor2
+			: _coverTheme.backgroundTop;
+		return (base.lightness() < 128)
+			? anim::color(base, Qt::black, 0.22)
+			: anim::color(base, Qt::white, 0.28);
+	}
+
 	void setCustomColors(const CoverTheme &theme) {
 		_coverTheme = theme;
-		const auto bg = _coverTheme.valid
-			? (_coverTheme.backgroundTop.lightness() < 128
-				? anim::color(_coverTheme.backgroundTop, Qt::black, 0.18)
-				: anim::color(_coverTheme.backgroundTop, Qt::white, 0.20))
-			: st::windowBg->c;
-		_listBg.update(bg);
+		_listBg.update(panelBackground());
 		if (theme.valid) {
-			_closeButton->setIconColorOverride(theme.text);
+			_closeButton->setCustomColors(theme.buttonBg, theme.buttonBgOver, theme.text);
 		} else {
-			_closeButton->setIconColorOverride(std::nullopt);
+			_closeButton->setCustomColors(QColor(), QColor(), QColor());
 		}
 		if (const auto widget = _scroll->widget()) {
 			widget->update();
@@ -974,9 +985,10 @@ public:
 protected:
 	void keyPressEvent(QKeyEvent *e) override {
 		if (e->key() == Qt::Key_Escape) {
-			hide();
 			if (_closeCallback) {
 				_closeCallback();
+			} else {
+				hide();
 			}
 			e->accept();
 			return;
@@ -986,15 +998,15 @@ protected:
 
 	void resizeEvent(QResizeEvent *e) override {
 		RpWidget::resizeEvent(e);
-		_resizeArea->setGeometry(0, 0, 8, height());
+		_resizeArea->setGeometry(0, 0, 10, height());
 		if (_isFullscreen) {
 			_resizeArea->hide();
 		} else {
 			_resizeArea->show();
 			_resizeArea->raise();
 		}
-		const auto headerH = 48;
-		_closeButton->moveToRight(10, (headerH - _closeButton->height()) / 2);
+		const auto headerH = 60;
+		_closeButton->moveToRight(14, (headerH - _closeButton->height()) / 2);
 		const auto leftSkip = _isFullscreen ? 0 : 1;
 		_scroll->setGeometry(
 			leftSkip,
@@ -1008,27 +1020,57 @@ protected:
 
 	void paintEvent(QPaintEvent *e) override {
 		Painter p(this);
+		p.setRenderHint(QPainter::Antialiasing);
 		const auto r = rect();
+		const auto headerH = 60;
 
-		const auto bg = _coverTheme.valid
-			? anim::color(_coverTheme.backgroundTop, Qt::black, 0.25)
-			: st::windowBg->c;
-		p.fillRect(r, bg);
+		p.fillRect(r, panelBackground());
 
-		const auto border = _coverTheme.valid
-			? _coverTheme.outline
-			: st::shadowFg->c;
+		const auto dividerColor = [&] {
+			auto c = _coverTheme.valid ? _coverTheme.text : st::windowFg->c;
+			c.setAlpha(24);
+			return c;
+		}();
+
 		if (!_isFullscreen) {
-			p.fillRect(0, 0, 1, height(), border);
+			p.fillRect(0, 0, 1, height(), dividerColor);
+			// Subtle resize grab handle pill on the left edge.
+			auto handleCol = _coverTheme.valid ? _coverTheme.textSecondary : st::windowSubTextFg->c;
+			handleCol.setAlpha(70);
+			p.setPen(Qt::NoPen);
+			p.setBrush(handleCol);
+			p.drawRoundedRect(QRectF(3.5, (height() - 32) / 2.0, 3.0, 32.0), 1.5, 1.5);
 		}
-		p.fillRect(0, 47, width(), 1, border);
 
-		p.setFont(st::semiboldFont);
+		p.fillRect(16, headerH - 1, std::max(0, width() - 32), 1, dividerColor);
+
+		auto titleFont = st::semiboldFont->f;
+		titleFont.setPixelSize(16);
+		titleFont.setWeight(QFont::Bold);
+		p.setFont(titleFont);
 		p.setPen(_coverTheme.valid ? _coverTheme.text : st::windowFg->c);
 		p.drawText(
-			QRect(18, 0, width() - 56, 48),
+			QRect(18, 10, std::max(0, width() - 68), 22),
 			Qt::AlignVCenter | Qt::AlignLeft,
-			u"Очередь воспроизведения"_q);
+			ktr(u"rtg_player_queue"_q));
+
+		const auto sourceName = _listPeer
+			? _listPeer->name()
+			: (_listMusicPeer
+				? _listMusicPeer->name()
+				: ktr(u"rtg_player_now_playing"_q));
+		auto subFont = st::normalFont->f;
+		subFont.setPixelSize(12);
+		p.setFont(subFont);
+		p.setPen(_coverTheme.valid ? _coverTheme.textSecondary : st::windowSubTextFg->c);
+		const auto elidedSub = QFontMetrics(subFont).elidedText(
+			sourceName,
+			Qt::ElideRight,
+			std::max(0, width() - 68));
+		p.drawText(
+			QRect(18, 32, std::max(0, width() - 68), 18),
+			Qt::AlignVCenter | Qt::AlignLeft,
+			elidedSub);
 	}
 
 private:
@@ -1054,10 +1096,7 @@ private:
 	}
 
 	style::color listBackground() const override {
-		const auto bg = _coverTheme.valid
-			? anim::color(_coverTheme.backgroundTop, Qt::black, 0.25)
-			: st::windowBg->c;
-		_listBg.update(bg);
+		_listBg.update(panelBackground());
 		return _listBg.color();
 	}
 
@@ -1202,7 +1241,7 @@ private:
 
 	const not_null<Window::SessionController*> _controller;
 	const base::unique_qptr<Ui::ScrollArea> _scroll;
-	const object_ptr<Ui::IconButton> _closeButton;
+	const object_ptr<CircleIconButton> _closeButton;
 	object_ptr<Ui::ResizeArea> _resizeArea;
 
 	PeerData *_listPeer = nullptr;
@@ -1224,7 +1263,7 @@ FullPlayerWidget::FullPlayerWidget(
 	not_null<Window::SessionController*> controller)
 : RpWidget(parent)
 , _controller(controller)
-, _closeButton(this, &st::backButtonIcon, u"Назад"_q)
+, _closeButton(this, &st::backButtonIcon, ktr(u"rtg_player_back"_q))
 , _moreButton(this, &st::infoProfileTopBarActionMore)
 , _headerTitle(this, st::boxTitle)
 , _headerSubtitle(this, st::defaultFlatLabel)
@@ -1337,7 +1376,7 @@ void FullPlayerWidget::setupControls() {
 		showMoreMenu();
 	});
 
-	_headerTitle->setText(u"Сейчас играет"_q);
+	_headerTitle->setText(ktr(u"rtg_player_now_playing"_q));
 
 	_progressSlider->setChangeProgressCallback([=](float64 progress) {
 		handleSeekProgress(progress);
@@ -1423,9 +1462,9 @@ void FullPlayerWidget::setupControls() {
 		update();
 	});
 	_queuePanel->setCloseCallback([=] {
-		_queueButton->setActive(false);
-		updateControlsGeometry();
-		update();
+		if (_queueShown) {
+			toggleQueue();
+		}
 	});
 
 	_queueButton->setClickedCallback([=] {
@@ -1480,21 +1519,22 @@ void FullPlayerWidget::setupControls() {
 }
 
 void FullPlayerWidget::toggleQueue() {
-	if (_queuePanel->isHidden()) {
+	_queueShown = !_queueShown;
+	_queueButton->setActive(_queueShown);
+	if (_queueShown) {
 		_queuePanel->refresh();
 		_queuePanel->show();
 		_queuePanel->raise();
 		_queuePanel->scrollPlaylistToCurrentTrack();
-		_queueButton->setActive(true);
-	} else {
-		_queuePanel->hide();
-		_queueButton->setActive(false);
 	}
-	updateControlsGeometry();
-	if (_queuePanel && !_queuePanel->isHidden()) {
-		_queuePanel->scrollPlaylistToCurrentTrack();
-	}
-	update();
+	_a_queue.stop();
+	_a_queue.start([=] {
+		updateControlsGeometry();
+		update();
+		if (!_a_queue.animating() && !_queueShown) {
+			_queuePanel->hide();
+		}
+	}, _queueShown ? 0. : 1., _queueShown ? 1. : 0., crl::time(240), anim::easeOutCubic);
 }
 
 void FullPlayerWidget::showMoreMenu() {
@@ -1515,7 +1555,7 @@ void FullPlayerWidget::showMoreMenu() {
 	const auto rawSaveSubmenu = saveSubmenu.get();
 
 	rawSaveSubmenu->addAction(
-		u"Профиль"_q,
+		ktr(u"rtg_player_save_profile"_q),
 		[=] {
 			session->data().savedMusic().save(_currentDocument, origin);
 			show->showToast(tr::lng_saved_music_added(tr::now));
@@ -1523,12 +1563,12 @@ void FullPlayerWidget::showMoreMenu() {
 		&st::menuIconProfile);
 
 	rawSaveSubmenu->addAction(
-		u"Избранное"_q,
+		ktr(u"rtg_player_save_favorites"_q),
 		[=] {
 			if (item) {
 				Window::ForwardToSelf(show, Data::ForwardDraft{ .ids = { 1, item->fullId() } });
 			} else {
-				show->showToast(u"Не удалось найти сообщение"_q);
+				show->showToast(ktr(u"rtg_player_message_not_found"_q));
 			}
 		},
 		&st::menuIconSavedMessages);
@@ -1541,12 +1581,12 @@ void FullPlayerWidget::showMoreMenu() {
 	};
 
 	rawSaveSubmenu->addAction(
-		u"Сохранить как"_q,
+		ktr(u"rtg_player_save_as"_q),
 		saveAsHandler,
 		&st::menuIconDownload);
 
 	_moreMenu->addAction(
-		u"Сохранить в..."_q,
+		ktr(u"rtg_player_save_to"_q),
 		std::move(saveSubmenu),
 		&st::menuIconDownload);
 
@@ -1555,7 +1595,7 @@ void FullPlayerWidget::showMoreMenu() {
 
 	// 3) переслать
 	_moreMenu->addAction(
-		u"Переслать"_q,
+		ktr(u"rtg_player_forward"_q),
 		[=] {
 			if (item) {
 				FastShareMessage(_controller, item);
@@ -1571,10 +1611,10 @@ void FullPlayerWidget::showMoreMenu() {
 				st::menuWithIconsAttention,
 				Ui::Menu::CreateAction(
 					_moreMenu->menu().get(),
-					u"Удалить из профиля"_q,
+					ktr(u"rtg_player_remove_from_profile"_q),
 					[=] {
 						session->data().savedMusic().remove(_currentDocument);
-						show->showToast(u"Удалено из профиля"_q);
+						show->showToast(ktr(u"rtg_player_removed_from_profile"_q));
 					}),
 				&st::menuIconDeleteAttention,
 				&st::menuIconDeleteAttention));
@@ -1602,7 +1642,7 @@ void FullPlayerWidget::showMoreMenu() {
 	const auto bitrateStr = [&] {
 		if (durationMs > 0 && _currentDocument->size > 0) {
 			const auto kbps = int(std::round((_currentDocument->size * 8.0) / (durationMs)));
-			return u"%1 кбит/с"_q.arg(kbps);
+			return ktr(u"rtg_player_kbps"_q, { u"count"_q, QString::number(kbps) });
 		}
 		return u"—"_q;
 	}();
@@ -1618,24 +1658,24 @@ void FullPlayerWidget::showMoreMenu() {
 			u"%1: %2"_q.arg(label, val),
 			[=] {
 				QGuiApplication::clipboard()->setText(val);
-				show->showToast(u"Скопировано в буфер обмена"_q);
+				show->showToast(ktr(u"rtg_player_copied"_q));
 			});
 	};
 
-	addDetailItem(u"Формат"_q, format);
-	addDetailItem(u"Битрейт"_q, bitrateStr);
-	addDetailItem(u"Размер файла"_q, sizeStr);
-	addDetailItem(u"Длительность"_q, durationStr);
-	addDetailItem(u"Имя файла"_q, filenameStr);
+	addDetailItem(ktr(u"rtg_player_detail_format"_q), format);
+	addDetailItem(ktr(u"rtg_player_detail_bitrate"_q), bitrateStr);
+	addDetailItem(ktr(u"rtg_player_detail_file_size"_q), sizeStr);
+	addDetailItem(ktr(u"rtg_player_detail_duration"_q), durationStr);
+	addDetailItem(ktr(u"rtg_player_detail_file_name"_q), filenameStr);
 
 	_moreMenu->addAction(
-		u"Детали"_q,
+		ktr(u"rtg_player_details"_q),
 		std::move(detailsSubmenu),
 		&st::menuIconInfo);
 
 	// 7) и кнопка настройки плеера
 	_moreMenu->addAction(
-		u"Настройки плеера"_q,
+		ktr(u"rtg_player_settings_title"_q),
 		[=] {
 			Rabbit::ShowPlayerSettingsBox(_controller);
 		},
@@ -2271,7 +2311,10 @@ int FullPlayerWidget::controlsAreaWidth() const {
 	const auto isNarrow = (w < 700);
 	const auto isQueueShown = (_queuePanel && !_queuePanel->isHidden());
 	const auto queueFullscreen = isQueueShown && isNarrow;
-	const auto queueW = (isQueueShown && !queueFullscreen) ? _queuePanel->currentWidth() : 0;
+	const auto queueP = _a_queue.value(_queueShown ? 1. : 0.);
+	const auto queueW = (isQueueShown && !queueFullscreen)
+		? int(std::round(_queuePanel->currentWidth() * queueP))
+		: 0;
 	const auto availableW = w - queueW;
 	if (availableW < 720) {
 		return availableW;
@@ -2291,22 +2334,26 @@ void FullPlayerWidget::updateControlsGeometry() {
 	const auto isNarrow = (w < 700);
 	const auto isQueueShown = (_queuePanel && !_queuePanel->isHidden());
 	const auto queueFullscreen = isQueueShown && isNarrow;
+	const auto queueP = _a_queue.value(_queueShown ? 1. : 0.);
 
 	if (_queuePanel) {
 		_queuePanel->setFullscreen(queueFullscreen);
 		if (isQueueShown) {
 			if (queueFullscreen) {
-				_queuePanel->setGeometry(0, 0, w, h);
+				const auto slideY = int(std::round(anim::interpolate(h, 0, queueP)));
+				_queuePanel->setGeometry(0, slideY, w, h);
 				_queuePanel->raise();
 			} else {
-				const auto queueW = _queuePanel->currentWidth();
-				_queuePanel->setGeometry(w - queueW, 0, queueW, h);
+				const auto fullW = _queuePanel->currentWidth();
+				const auto visW = int(std::round(fullW * queueP));
+				_queuePanel->setGeometry(w - visW, 0, fullW, h);
 			}
 		}
 	}
 
-	const auto queueW = (isQueueShown && !queueFullscreen) ? _queuePanel->currentWidth() : 0;
-	const auto availableW = w - queueW;
+	const auto availableW = w - ((isQueueShown && !queueFullscreen)
+		? int(std::round(_queuePanel->currentWidth() * queueP))
+		: 0);
 
 	const auto topBarY = 14;
 	const auto topBarHeight = 34;
@@ -2314,7 +2361,7 @@ void FullPlayerWidget::updateControlsGeometry() {
 	if (availableW < 400) {
 		_closeButton->setText(QString());
 	} else {
-		_closeButton->setText(u"Назад"_q);
+		_closeButton->setText(ktr(u"rtg_player_back"_q));
 	}
 	const auto closeW = _closeButton->naturalWidth();
 	_closeButton->setGeometry(16, topBarY, closeW, topBarHeight);
@@ -2343,7 +2390,7 @@ void FullPlayerWidget::updateControlsGeometry() {
 	const auto isVeryCompactH = (h < 460);
 	const auto isCompactH = (h < 580);
 
-	const auto bottomPadding = isVeryCompactH ? 10 : (isCompactH ? 16 : 24);
+	const auto bottomPadding = isVeryCompactH ? 14 : (isCompactH ? 24 : 36);
 	const auto volumeY = h - bottomPadding - _volumeButton->height();
 
 	const auto bottomMargin = (controlsW < 320) ? 12 : 24;
@@ -2474,7 +2521,7 @@ void FullPlayerWidget::updatePlayPauseGeometry() {
 
 	const auto isVeryCompactH = (h < 460);
 	const auto isCompactH = (h < 580);
-	const auto bottomPadding = isVeryCompactH ? 10 : (isCompactH ? 16 : 24);
+	const auto bottomPadding = isVeryCompactH ? 14 : (isCompactH ? 24 : 36);
 	const auto volumeY = h - bottomPadding - _volumeButton->height();
 	const auto controlsGap = isVeryCompactH ? 48 : (isCompactH ? 56 : 68);
 	const auto controlsY = volumeY - controlsGap;
@@ -2542,7 +2589,10 @@ void FullPlayerWidget::paintEvent(QPaintEvent *e) {
 	const auto isNarrow = (w < 700);
 	const auto isQueueShown = (_queuePanel && !_queuePanel->isHidden());
 	const auto queueFullscreen = isQueueShown && isNarrow;
-	const auto queueW = (isQueueShown && !queueFullscreen) ? _queuePanel->currentWidth() : 0;
+	const auto queueP = _a_queue.value(_queueShown ? 1. : 0.);
+	const auto queueW = (isQueueShown && !queueFullscreen)
+		? int(std::round(_queuePanel->currentWidth() * queueP))
+		: 0;
 	const auto availableW = w - queueW;
 	const auto isSplitLyrics = (availableW >= 720);
 
@@ -2642,10 +2692,7 @@ void FullPlayerWidget::paintEvent(QPaintEvent *e) {
 	const auto lyricsP = _a_lyrics.value(_lyricsShown ? 1. : 0.);
 	const auto coverOpacity = isSplitLyrics ? 1.0 : (1.0 - lyricsP);
 	const auto playP = _a_coverScale.value(_playing ? 1. : 0.);
-	const auto beatCoverScale = (useCoverTheme && RabbitSettings::playerBeatBackground())
-		? (1.0 + 0.032 * _beatPulse)
-		: 1.0;
-	const auto playScale = (0.90 + 0.10 * playP) * beatCoverScale;
+	const auto playScale = 0.90 + 0.10 * playP;
 	const auto lyricsScale = isSplitLyrics ? 1.0 : (1.0 - 0.08 * lyricsP);
 	const auto totalScale = playScale * lyricsScale;
 

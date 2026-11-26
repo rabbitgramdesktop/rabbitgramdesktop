@@ -7,6 +7,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "rabbit/ui/player/lyrics_widget.h"
 
+#include "rabbit/lang/rabbit_lang.h"
 #include "ui/painter.h"
 #include "styles/style_widgets.h"
 
@@ -448,13 +449,13 @@ void LyricsWidget::paintEvent(QPaintEvent *e) {
 			p.drawText(
 				QRectF(24, cy + 16, width() - 48, 28),
 				Qt::AlignHCenter | Qt::AlignTop,
-				u"Загрузка текста..."_q);
+				ktr(u"rtg_player_lyrics_loading"_q));
 		} else if (!_found || _isInstrumental || _lines.empty()) {
 			p.setFont(StatusFont());
 			p.setPen(subCol);
 			const auto msg = _isInstrumental
-				? u"Инструментальная композиция"_q
-				: u"Текст песни не найден"_q;
+				? ktr(u"rtg_player_lyrics_instrumental"_q)
+				: ktr(u"rtg_player_lyrics_not_found"_q);
 			const auto textY = _found ? 0 : -20;
 			p.drawText(
 				rect().adjusted(24, textY, -24, textY),
@@ -479,7 +480,7 @@ void LyricsWidget::paintEvent(QPaintEvent *e) {
 				btnFont.setPixelSize(13);
 				p.setFont(btnFont);
 				p.setPen(textCol);
-				p.drawText(_retryRect, Qt::AlignCenter, u"Повторить"_q);
+				p.drawText(_retryRect, Qt::AlignCenter, ktr(u"rtg_player_lyrics_retry"_q));
 			} else {
 				_retryRect = QRectF();
 			}
@@ -617,7 +618,7 @@ void LyricsWidget::paintEvent(QPaintEvent *e) {
 					p.drawText(
 						QRectF(kHorizontalPadding + kLinePaddingX, sourceY, width() - 2 * kHorizontalPadding, 20),
 						Qt::AlignLeft | Qt::AlignVCenter,
-						u"Источник: "_q + _source);
+						ktr(u"rtg_player_lyrics_source"_q, { u"source"_q, _source }));
 				}
 			}
 		}

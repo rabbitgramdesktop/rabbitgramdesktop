@@ -161,8 +161,10 @@ private:
 	int _coverExtractionSeq = 0;
 	int _lyricsRequestSeq = 0;
 	bool _lyricsShown = false;
+	bool _queueShown = false;
 	QString _lyricsLoadedKey;
 	Ui::Animations::Simple _a_lyrics;
+	Ui::Animations::Simple _a_queue;
 	Ui::Animations::Simple _a_coverScale;
 	Ui::Animations::Basic _a_beatTicker;
 	QImage _embeddedCover;

@@ -7,6 +7,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 */
 #include "rabbit/ui/player/player_settings_box.h"
 
+#include "rabbit/lang/rabbit_lang.h"
 #include "rabbit/settings/rabbit_settings.h"
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/checkbox.h"
@@ -29,7 +30,7 @@ void ShowPlayerSettingsBox(Window::SessionController *controller) {
 	}
 
 	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
-		box->setTitle(u"Настройки плеера"_q);
+		box->setTitle(rktr(u"rtg_player_settings_title"_q));
 
 		const auto layout = box->verticalLayout();
 
@@ -37,20 +38,20 @@ void ShowPlayerSettingsBox(Window::SessionController *controller) {
 			const auto big = RabbitSettings::playerCoverColorsFullscreen();
 			const auto mini = RabbitSettings::playerCoverColorsMini();
 			if (big && mini) {
-				return u"Большой плеер, мини-плеер"_q;
+				return ktr(u"rtg_player_cover_colors_both"_q);
 			} else if (big) {
-				return u"Большой плеер"_q;
+				return ktr(u"rtg_player_cover_colors_full"_q);
 			} else if (mini) {
-				return u"Мини-плеер"_q;
+				return ktr(u"rtg_player_cover_colors_mini"_q);
 			}
-			return u"Выключено"_q;
+			return ktr(u"rtg_player_cover_colors_off"_q);
 		};
 
 		const auto summary = box->lifetime().make_state<rpl::variable<QString>>(getSummaryText());
 
 		const auto button = Settings::AddButtonWithLabel(
 			layout,
-			rpl::single(u"Цвета обложки"_q),
+			rktr(u"rtg_player_cover_colors"_q),
 			summary->value(),
 			st::settingsButton,
 			{ &st::menuIconPalette });
@@ -58,7 +59,7 @@ void ShowPlayerSettingsBox(Window::SessionController *controller) {
 		const auto checkFullscreen = layout->add(
 			object_ptr<Ui::Checkbox>(
 				layout,
-				u"Большой плеер"_q,
+				ktr(u"rtg_player_cover_colors_full"_q),
 				RabbitSettings::playerCoverColorsFullscreen(),
 				st::defaultCheckbox),
 			QMargins(
@@ -70,7 +71,7 @@ void ShowPlayerSettingsBox(Window::SessionController *controller) {
 		const auto checkMini = layout->add(
 			object_ptr<Ui::Checkbox>(
 				layout,
-				u"Мини-плеер"_q,
+				ktr(u"rtg_player_cover_colors_mini"_q),
 				RabbitSettings::playerCoverColorsMini(),
 				st::defaultCheckbox),
 			QMargins(
@@ -101,7 +102,7 @@ void ShowPlayerSettingsBox(Window::SessionController *controller) {
 			const auto mini = RabbitSettings::playerCoverColorsMini();
 
 			menu->addAction(
-				u"Большой плеер"_q,
+				ktr(u"rtg_player_cover_colors_full"_q),
 				[=] {
 					const auto next = !RabbitSettings::playerCoverColorsFullscreen();
 					RabbitSettings::setPlayerCoverColorsFullscreen(next);
@@ -111,7 +112,7 @@ void ShowPlayerSettingsBox(Window::SessionController *controller) {
 				big ? &st::mediaPlayerMenuCheck : nullptr);
 
 			menu->addAction(
-				u"Мини-плеер"_q,
+				ktr(u"rtg_player_cover_colors_mini"_q),
 				[=] {
 					const auto next = !RabbitSettings::playerCoverColorsMini();
 					RabbitSettings::setPlayerCoverColorsMini(next);
@@ -125,7 +126,7 @@ void ShowPlayerSettingsBox(Window::SessionController *controller) {
 
 		const auto beatButton = Settings::AddButtonWithIcon(
 			layout,
-			rpl::single(u"Фон в такт музыке"_q),
+			rktr(u"rtg_player_beat_background"_q),
 			st::settingsButton,
 			{ &st::menuIconBoosts });
 		beatButton->toggleOn(

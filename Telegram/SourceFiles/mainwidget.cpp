@@ -2571,6 +2571,9 @@ void MainWidget::orderWidgets() {
 	if (_callTopBar) {
 		_callTopBar->raise();
 	}
+	if (_fullPlayer) {
+		_fullPlayer->raise();
+	}
 	if (_sideShadow) {
 		_sideShadow->raise();
 	}
@@ -2590,9 +2593,6 @@ void MainWidget::orderWidgets() {
 	_playerPlaylist->raise();
 	if (_player) {
 		_player->entity()->raiseDropdowns();
-	}
-	if (_fullPlayer) {
-		_fullPlayer->raise();
 	}
 	if (_hider) _hider->raise();
 }
