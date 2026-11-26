@@ -50,6 +50,7 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "data/data_chat_participant_status.h"
 #include "data/data_document.h"
 #include "data/data_file_click_handler.h"
+#include "data/data_forum.h"
 #include "data/data_forum_topic.h"
 #include "data/data_histories.h"
 #include "data/data_message_reaction_id.h"
