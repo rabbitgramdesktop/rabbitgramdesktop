@@ -448,14 +448,14 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 			return On(PowerSaving::kEmojiChat)
 				|| controller->isGifPausedAtLeastFor(pauseLevel);
 		};
-		const auto withIcons = HorizontalChatsFiltersTabsMode(
-			Core::App().settings().chatFiltersTabsMode()
-		) != ChatsFiltersTabsMode::TextOnly;
+		const auto withIcons = RabbitSettings::foldersShowIcon();
 		state->titleIconsLifetime.destroy();
 		auto titles = std::vector<TextWithEntities>();
 		auto icons = std::vector<ChatsFiltersTabs::SectionIcon>();
+		auto filterIcons = std::vector<Ui::FilterIcon>();
 		titles.reserve(list.size());
 		icons.reserve(list.size());
+		filterIcons.reserve(list.size());
 		const auto refreshIcons = [=] {
 			state->titleIconResolved.fire({});
 		};
@@ -480,9 +480,11 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 			titles.push_back(title.isStatic
 				? ForceCustomEmojiStatic(std::move(label))
 				: std::move(label));
-			const auto fallback = LookupFilterIcon(filter.id()
+			const auto filterIcon = filter.id()
 				? ComputeFilterIcon(filter)
-				: FilterIcon::All).tabs.get();
+				: FilterIcon::All;
+			filterIcons.push_back(filterIcon);
+			const auto fallback = LookupFilterIcon(filterIcon).tabs.get();
 			icons.push_back({
 				fallback,
 				MakeFilterEmojiIcon(
@@ -495,6 +497,7 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 		const auto sectionsChanged
 			= slider->setSectionsAndCheckChanged(
 				std::move(titles),
+				std::move(filterIcons),
 				context,
 				paused);
 		slider->setSectionIcons(std::move(icons));

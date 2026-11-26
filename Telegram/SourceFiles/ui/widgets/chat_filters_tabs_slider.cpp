@@ -103,7 +103,7 @@ void ChatsFiltersTabs::setTabsMode(ChatsFiltersTabsMode mode) {
 void ChatsFiltersTabs::setSectionIcons(
 		std::vector<SectionIcon> icons) {
 	_sectionIcons = std::move(icons);
-	if (_tabsMode != ChatsFiltersTabsMode::TextOnly) {
+	if (RabbitSettings::foldersShowIcon()) {
 		updateSectionsContentWidths();
 		fitWidthToSections();
 		update();
@@ -112,7 +112,7 @@ void ChatsFiltersTabs::setSectionIcons(
 
 auto ChatsFiltersTabs::sectionIcon(int index) const
 -> const style::internal::Icon* {
-	return (_tabsMode == ChatsFiltersTabsMode::TextOnly
+	return (!RabbitSettings::foldersShowIcon()
 		|| index < 0
 		|| index >= int(_sectionIcons.size()))
 		? nullptr
@@ -123,9 +123,9 @@ int ChatsFiltersTabs::iconExtraWidth(
 		const style::internal::Icon *icon) const {
 	return !icon
 		? 0
-		: (_tabsMode == ChatsFiltersTabsMode::TextAndIcons)
-		? (icon->width() + _iconSkip)
-		: icon->width();
+		: (_tabsMode == ChatsFiltersTabsMode::IconsOnly)
+		? icon->width()
+		: (icon->width() + _iconSkip);
 }
 
 int ChatsFiltersTabs::badgeExtraWidth(int index) const {
@@ -153,39 +153,7 @@ void ChatsFiltersTabs::updateSectionsContentWidths() {
 }
 
 void ChatsFiltersTabs::fitWidthToSections() {
-	const auto unreadBadgeWidth = [&](int index) {
-		const auto it = _unreadCounts.find(index);
-		if (it == _unreadCounts.end()) {
-			return 0;
-		}
-		const auto count = it->second.count;
-		const auto widthIndex = (count < 10)
-			? 0
-			: (count < 100)
-			? 1
-			: 2;
-		return _cachedBadgeWidths[widthIndex] + _unreadSkip;
-	};
-
-	auto &sections = sectionsRef();
-	for (size_t i = 0; i < sections.size(); ++i) {
-		int width = sections[i].label.maxWidth();
-		
-		if (RabbitSettings::foldersShowIcon() && i < _icons.size()) {
-			const auto &icons = Ui::LookupFilterIcon(_icons[i]);
-			const auto iconHeight = icons.normal->height();
-			const auto targetHeight = 20;
-			const auto targetWidth = (iconHeight > 0)
-				? int(std::round(icons.normal->width() * (double(targetHeight) / iconHeight)))
-				: icons.normal->width();
-			width += targetWidth + (st::lineWidth * 4);
-		}
-		
-		width += unreadBadgeWidth(i);
-		
-		sections[i].contentWidth = width;
-	}
-
+	updateSectionsContentWidths();
 	SettingsSlider::fitWidthToSections();
 
 	_lockedFromX = calculateLockedFromX();
@@ -377,9 +345,17 @@ void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 				constexpr auto kPremiumLockedOpacity = 0.6;
 				p.setOpacity(kPremiumLockedOpacity);
 			}
+			const auto icon = sectionIcon(index);
+			const auto showIcon = (icon && RabbitSettings::foldersShowIcon());
+			const auto iconExtra = showIcon ? iconExtraWidth(icon) : 0;
+			const auto labelWidth = (_tabsMode
+				== ChatsFiltersTabsMode::IconsOnly)
+				? 0
+				: section.label.maxWidth();
+			const auto textLeft = labelLeft + iconExtra;
 			p.setPen(anim::pen(_st.labelFg, _st.labelFgActive, active));
-			
-			if (icon && RabbitSettings::foldersShowIcon() /* && index < _icons.size() */) {
+
+			if (showIcon) {
 				const auto size = icon->size();
 				const auto top = _st.labelTop
 					+ (fontHeight - size.height()) / 2;
@@ -398,21 +374,21 @@ void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 			}
 			if (labelWidth > 0) {
 				section.label.draw(p, {
-					.position = QPoint(labelLeft + iconExtra, _st.labelTop),
+					.position = QPoint(textLeft, _st.labelTop),
 					.outerWidth = width(),
 					.availableWidth = section.label.maxWidth(),
 					.now = now,
 					.pausedEmoji = _emojiPaused && _emojiPaused(),
 				});
 			}
-			
+
 			{
 				const auto it = _unreadCounts.find(index);
 				if (it != _unreadCounts.end()) {
 					p.drawImage(
 						textLeft
-							+ _unreadSkip
-							+ section.label.maxWidth(),
+							+ labelWidth
+							+ _unreadSkip,
 						_st.labelTop,
 						it->second.cache);
 				}
@@ -424,7 +400,7 @@ void ChatsFiltersTabs::paintEvent(QPaintEvent *e) {
 				const auto size = _lockCache->size()
 					/ style::DevicePixelRatio();
 				p.drawImage(
-					textLeft + (section.label.maxWidth() - size.width()) / 2,
+					labelLeft + (iconExtra + labelWidth - size.width()) / 2,
 					height() - size.height() - st::lineWidth,
 					*_lockCache);
 				p.setOpacity(1.0);

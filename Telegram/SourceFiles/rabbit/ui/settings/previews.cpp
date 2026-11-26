@@ -879,7 +879,7 @@ void FoldersPreview::paintEvent(QPaintEvent *e) {
 						const auto bx = 6;
 						const auto bw = sidebarWidth - 1 - 12;
 						const auto backdrop_radius = (foldersStyle == 2) ? bh * 0.25 : bh * 0.5;
-						auto col = st::windowFiltersButton.textFgActive->c;
+						auto col = st::windowFiltersButton.textBgActive->c;
 						col.setAlpha(90);
 						p.setBrush(col);
 						p.drawRoundedRect(bx, by, bw, bh, backdrop_radius, backdrop_radius);
@@ -932,7 +932,7 @@ void FoldersPreview::paintEvent(QPaintEvent *e) {
 						const auto bx = 6;
 						const auto bw = sidebarWidth - 1 - 12;
 						const auto backdrop_radius = (foldersStyle == 2) ? bh * 0.25 : bh * 0.5;
-						auto col = st::windowFiltersButton.textFgActive->c;
+						auto col = st::windowFiltersButton.textBgActive->c;
 						col.setAlpha(90);
 						p.setBrush(col);
 						p.drawRoundedRect(bx, by, bw, bh, backdrop_radius, backdrop_radius);

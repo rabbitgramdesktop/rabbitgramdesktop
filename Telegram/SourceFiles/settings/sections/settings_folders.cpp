@@ -24,6 +24,8 @@ https://github.com/rabbitgramdesktop/rabbitgramdesktop/blob/dev/LEGAL
 #include "lang/lang_keys.h"
 #include "lottie/lottie_icon.h"
 #include "main/main_session.h"
+#include "rabbit/lang/rabbit_lang.h"
+#include "rabbit/settings_menu/sections/rabbit_chats.h"
 #include "settings/sections/settings_main.h"
 #include "settings/sections/settings_premium.h"
 #include "settings/settings_builder.h"
@@ -1121,90 +1123,27 @@ void BuildTagsSection(SectionBuilder &builder, not_null<FoldersState*> state) {
 
 void BuildViewSection(SectionBuilder &builder) {
 	builder.add([](const WidgetContext &ctx) {
+		const auto content = ctx.container;
 		const auto controller = ctx.controller;
-		const auto parent = ctx.container;
-
-		const auto wrap = parent->add(
-			object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-				parent,
-				object_ptr<Ui::VerticalLayout>(parent)));
-		wrap->toggleOn(controller->enoughSpaceForFiltersValue());
-		const auto content = wrap->entity();
-
 		Ui::AddSkip(content);
-		const auto title = Ui::AddSubsectionTitle(
+		const auto button = AddButtonWithIcon(
 			content,
-			tr::lng_filters_view_subtitle());
-		if (ctx.highlights) {
-			ctx.highlights->push_back({
-				u"folders/tab-view"_q,
-				{ title.get(), SubsectionTitleHighlight() },
-			});
-		}
-
-		const auto group = std::make_shared<Ui::RadioenumGroup<bool>>(
-			Core::App().settings().chatFiltersHorizontal());
-		const auto addSend = [&](bool value, const QString &text) {
-			content->add(
-				object_ptr<Ui::Radioenum<bool>>(
-					content,
-					group,
-					value,
-					text,
-					st::settingsSendType),
-				st::settingsSendTypePadding);
-		};
-		addSend(false, tr::lng_filters_vertical(tr::now));
-		addSend(true, tr::lng_filters_horizontal(tr::now));
-
-		group->setChangedCallback([=](bool value) {
-			Core::App().settings().setChatFiltersHorizontal(value);
-			Core::App().saveSettingsDelayed();
+			rktr(u"rtg_settings_folders"_q),
+			st::settingsButton,
+			{ &st::menuIconCustomize });
+		button->setClickedCallback([=] {
+			if (controller) {
+				controller->showSettings(Settings::RabbitChats::Id());
+			}
 		});
-
+		Ui::AddSkip(content);
 		return SectionBuilder::WidgetToAdd{};
 	}, [] {
 		return SearchEntry{
-			.id = u"folders/tab-view"_q,
-			.title = tr::lng_filters_view_subtitle(tr::now),
-			.keywords = { u"view"_q, u"layout"_q, u"tabs"_q },
+			.id = u"folders/rabbit-settings"_q,
+			.title = ktr(u"rtg_settings_folders"_q),
+			.keywords = { u"view"_q, u"layout"_q, u"tabs"_q, u"folders"_q, u"rabbit"_q },
 		};
-	});
-
-	builder.add([](const WidgetContext &ctx) {
-		const auto content = ctx.container;
-
-		Ui::AddSkip(content);
-		Ui::AddSubsectionTitle(
-			content,
-			tr::lng_filters_tabs_subtitle());
-
-		using Mode = Ui::ChatsFiltersTabsMode;
-		const auto modeGroup = std::make_shared<Ui::RadioenumGroup<Mode>>(
-			Core::App().settings().chatFiltersTabsMode());
-		const auto addMode = [&](Mode value, const QString &text) {
-			content->add(
-				object_ptr<Ui::Radioenum<Mode>>(
-					content,
-					modeGroup,
-					value,
-					text,
-					st::settingsSendType),
-				st::settingsSendTypePadding);
-		};
-		addMode(Mode::Default, tr::lng_filters_tabs_default(tr::now));
-		addMode(Mode::TextOnly, tr::lng_filters_tabs_text(tr::now));
-		addMode(Mode::TextAndIcons, tr::lng_filters_tabs_text_icons(tr::now));
-		addMode(Mode::IconsOnly, tr::lng_filters_tabs_icons(tr::now));
-
-		modeGroup->setChangedCallback([=](Mode value) {
-			Core::App().settings().setChatFiltersTabsMode(value);
-			Core::App().saveSettingsDelayed();
-		});
-		Ui::AddSkip(content);
-		Ui::AddSkip(content);
-
-		return SectionBuilder::WidgetToAdd{};
 	});
 }
 
@@ -1331,9 +1270,9 @@ const auto kMeta = BuildHelper({
 
 	builder.add(nullptr, [] {
 		return SearchEntry{
-			.id = u"folders/tab-view"_q,
-			.title = tr::lng_filters_view_subtitle(tr::now),
-			.keywords = { u"view"_q, u"layout"_q, u"tabs"_q },
+			.id = u"folders/rabbit-settings"_q,
+			.title = ktr(u"rtg_settings_folders"_q),
+			.keywords = { u"view"_q, u"layout"_q, u"tabs"_q, u"folders"_q, u"rabbit"_q },
 		};
 	});
 });
